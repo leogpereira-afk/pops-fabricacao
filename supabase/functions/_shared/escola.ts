@@ -71,7 +71,7 @@ const lerRH = (sb: any, conferir: any, colecao: string): Promise<any[]> => {
 // o registro do próprio aprendizado, a biblioteca liberada para ele e as NRs e o
 // perfil dele. Qualquer outra (salvar, aprovar, validar, reciclar, configurar,
 // cadastrar material, instrumento ou capacitação, anexar PDF) é recusada.
-const OPS_ALUNO = new Set(['painel', 'registrar', 'academia.biblioteca', 'academia.abrirMaterial', 'academia.registrarMaterial', 'academia.arquivoPDF', 'academia.capacitacoes', 'academia.perfis', 'academia.responderPerfil']);
+const OPS_ALUNO = new Set(['painel', 'registrar', 'academia.biblioteca', 'academia.abrirMaterial', 'letras.catalogo', 'letras.midias', 'academia.registrarMaterial', 'academia.arquivoPDF', 'academia.capacitacoes', 'academia.perfis', 'academia.responderPerfil']);
 // Entrada do aluno na configuração: ausente vale como LIGADA ("já faz
 // automático"), validade de 1 a 30 dias, 7 por padrão. Uma regra só: o pops-sync
 // usa esta mesma função para conferir o crachá do aluno a cada chamada.
@@ -98,6 +98,28 @@ export async function escola(body: any, ctx: any) {
   // de qualquer leitura. Nunca gestão, configuração, validação ou cadastro.
   const aluno = cracha.papel === 'aluno';
   if (aluno && !OPS_ALUNO.has(String(body.operacao || 'painel'))) fail('A entrada de aluno não permite esta operação.', 403);
+  // A oficina compartilha o acesso de leitura de POPs. O crachá pessoal já
+  // passou pela conferência da Escola (ou do vínculo ativo do aluno).
+  if (body.operacao === 'letras.catalogo' || body.operacao === 'letras.midias') {
+    const bucket = sb.storage.from('pops-escola-letras');
+    const assinar = async (path: string) => {
+      const { data, error } = await bucket.createSignedUrl(path, 3600);
+      if (error || !data?.signedUrl) fail('O material da oficina está indisponível. Tente novamente.', 503);
+      return data.signedUrl;
+    };
+    if (body.operacao === 'letras.catalogo') {
+      const [catalogo, manual, moldes] = await Promise.all(['aulas/aulas.json', 'manual.pdf', 'moldes.pdf'].map(assinar));
+      return { ok: true, catalogo, manual, moldes };
+    }
+    const { video, poster, captions } = body;
+    if (typeof video !== 'string' || !/^aulas\/[a-zA-Z0-9_-]{1,96}\.mp4$/.test(video)
+      || typeof captions !== 'string' || !/^aulas\/[a-zA-Z0-9_-]{1,96}\.vtt$/.test(captions)
+      || typeof poster !== 'string' || !/^aulas\/[a-zA-Z0-9_-]{1,96}\.(?:jpg|png|webp)$/.test(poster)) {
+      fail('A mídia indicada pela aula é inválida.');
+    }
+    const [filme, legenda, capa] = await Promise.all([video, captions, poster].map(assinar));
+    return { ok: true, video: filme, captions: legenda, poster: capa };
+  }
   const usuario = norm(cracha.sub), admin = cracha.papel === 'admin';
   const cfg = await config(), setores = aluno ? [] : cfg.gestores?.[usuario] || [];
   const gestor = cracha.papel === 'gestor' && Array.isArray(setores) && setores.length > 0;

@@ -405,13 +405,13 @@ STORE.on('sync', st => {
 // fora não redesenha por cima. O catálogo entra aqui: ele não usa nada do pull
 // (vem do painel da escola, que se confere sozinho), e redesenhar a cada 90 s
 // apagava a busca e o filtro e voltava a página para o topo.
-const ROTAS_DE_EDICAO = ['editor','formacao-editor','jornada-editor','formacao','material-editor','material','perfil-editor','perfil-teste','importar','matriz','catalogo','maquinas-escola'];
+const ROTAS_DE_EDICAO = ['editor','formacao-editor','jornada-editor','formacao','material-editor','material','perfil-editor','perfil-teste','importar','matriz','catalogo','maquinas-escola','letras-caixa'];
 STORE.on('pull', () => { if(STORE.getConhecimento().versao===window.CONHECIMENTO_VERSAO) _avisoConhecimento=''; if (!document.querySelector('dialog[open], .nav-escola[open], textarea:focus, input:focus, select:focus') && !ROTAS_DE_EDICAO.includes(ROTA.nome)) renderApp(); });
 STORE.on('escopoGestor', () => {if(SESSAO?.papel==='gestor' && ['pessoas','mapa','meus'].includes(ROTA.nome))renderApp();});
 STORE.on('pullErro', msg => { _ultimoSync = { status: 'erro' }; const chip = $('#chip-sync'); if (chip) { chip.textContent = 'Atualização pendente'; chip.title = msg; } });
 // Cache da escola no aparelho sai junto com a sessão, mesmo com envio pendente:
 // o próximo crachá do aparelho não lê o pacote de quem saiu.
-function limparEscolaDoAparelho() { try { window.EDUCACAO?.limparCacheAparelho?.(); } catch { /* sem cache */ } }
+function limparEscolaDoAparelho() { try { window.ESCOLA_LETRAS?.limpar(); window.EDUCACAO?.limparCacheAparelho?.(); } catch { /* sem cache */ } }
 // Fim da sessão do aluno sem ser pelo Sair (401 do servidor, entrada vencida,
 // crachá que não é dele): sai do aparelho tudo o que é do aluno, o cache dos POPs
 // com a fila (sem destino: o servidor não aceita mais aquele crachá), o crachá
@@ -451,7 +451,7 @@ STORE.on('quota', () => { _ultimoSync=STORE.resumoSync(); const chip=$('#chip-sy
 // parâmetro de quem desenha a tela: antes Alunos, NRs e Vídeos acendiam
 // "Biblioteca e vídeos", porque a academia passava sempre 'conhecimento'.
 const GRUPO_DA_ROTA = { inicio:'inicio', '':'inicio', formacao:'inicio', conquistas:'inicio', avaliacoes:'inicio', perfil:'inicio', 'perfil-teste':'inicio', meus:'inicio',
-  catalogo:'catalogo', pops:'pops', pop:'pops', fab:'pops', jornada:'pops', etapa:'pops',
+  catalogo:'catalogo', pops:'pops', pop:'pops', 'letras-caixa':'pops', fab:'pops', jornada:'pops', etapa:'pops',
   conhecimento:'conhecimento', treinamento:'conhecimento', biblioteca:'conhecimento', videos:'conhecimento', material:'conhecimento', nrs:'conhecimento',
   escola:'escola', 'formacao-editor':'escola', alunos:'escola', aluno:'escola', 'jornada-editor':'escola', 'maquinas-escola':'escola', matriz:'escola', importar:'escola', 'material-editor':'escola', 'perfil-editor':'escola', pessoas:'escola', mapa:'escola',
   menu:'conta', senha:'conta' };
@@ -490,7 +490,7 @@ function itemEscolaAtual(id, r) {
 // Subnavegação do grupo: os destinos que dividem uma aba do topo. Fica numa linha
 // curta logo abaixo do topo e quebra em vez de rolar para o lado.
 const SUBNAV = {
-  pops: [['pops','POPs','#/pops',['pops','pop']],['fab','Jornadas de fabricação','#/fab',['fab','jornada','etapa']]],
+  pops: [['pops','POPs','#/pops',['pops','pop','letras-caixa']],['fab','Jornadas de fabricação','#/fab',['fab','jornada','etapa']]],
   conhecimento: [['biblioteca','Biblioteca','#/biblioteca',['biblioteca','material']],['videos','Vídeos','#/videos',['videos']],['nrs','NRs','#/nrs',['nrs']],['conhecimento','Treinamentos','#/conhecimento',['conhecimento','treinamento']],['referencias','Referências','#/conhecimento/referencias',[]]],
   inicio: [['inicio','Meus cursos','#/',['inicio','','formacao']],['avaliacoes','Avaliações','#/avaliacoes',['avaliacoes']],['conquistas','Histórico','#/conquistas',['conquistas']],['perfil','Perfil','#/perfil',['perfil','perfil-teste']],['meus','Atribuições anteriores','#/meus',['meus']]],
 };
@@ -618,7 +618,7 @@ function renderPops(app) {
   const areaSel=asAreas.find(a=>norm(a.nome)===norm(alvo)), setorSel=!areaSel && alvo?alvo:'';
   const areaAberta=areaSel || (setorSel?areaDoSetor(setorSel):null);
   const daTela=todos.filter(p=>setorSel?norm(p.setor)===norm(setorSel):areaAberta?(areaAberta.setores || []).some(x=>norm(x)===norm(p.setor)):true).sort((a,b)=>String(a.codigo || '').localeCompare(String(b.codigo || '')));
-  app.innerHTML=htmlTopo('pops')+'<div class="miolo"><section class="painel-hero"><div class="eyebrow">BIBLIOTECA DE PROCEDIMENTOS</div><h1>Encontre. Confira. Execute.</h1><p>Busque pela tarefa ou navegue pelas áreas. A versão e a situação da revisão acompanham cada procedimento.</p></section><div class="chips"><a class="chip '+(!alvo?'marcado':'')+'" href="#/pops">Todos · '+todos.length+'</a>'+asAreas.map(a=>'<a class="chip '+(areaAberta===a?'marcado':'')+'" href="#/pops/'+encodeURIComponent(a.nome)+'">'+esc(a.nome)+'</a>').join('')+'</div>'+(areaAberta?'<div class="chips">'+(areaAberta.setores || []).map(st=>'<a class="chip '+(st===setorSel?'marcado':'')+'" href="#/pops/'+encodeURIComponent(st)+'">'+esc(st)+' · '+todos.filter(p=>p.setor===st).length+'</a>').join('')+'</div>':'')+'<section class="card"><div class="painel-grid"><div class="campo busca-global"><label for="pop-busca">Buscar neste grupo</label><input id="pop-busca" type="search" placeholder="Código, material ou instrução"></div><div class="campo"><label for="pop-filtro">Mostrar</label><select id="pop-filtro"><option value="todos">Todos os procedimentos</option><option value="pendentes">Minha leitura pendente</option><option value="lidos">Minha leitura em dia</option><option value="revisar">Precisam de revisão</option></select></div></div><p id="pop-contagem" class="dica" aria-live="polite"></p></section><div id="pop-resultados" class="conteudo-grid"></div>'+(souAdmin() || meusSetores().length?'<div class="acoes"><a class="botao" href="#/editor/pop/novo">Criar procedimento</a></div>':'')+'</div>';
+  app.innerHTML=htmlTopo('pops')+'<div class="miolo">'+(!alvo?'<section class="lc-destaque"><div><div class="eyebrow">OFICINA DE PRODUÇÃO</div><h1>Fabricação de letras-caixa</h1><p>Escolha uma aula, acompanhe a fabricação e pratique com os moldes de bancada.</p><a class="botao" href="#/letras-caixa">Abrir oficina <span aria-hidden="true">→</span></a></div><img src="./areas/producao.webp" alt="" width="125" height="125"></section>':'')+'<section class="lc-procedimentos"><h2>Biblioteca de procedimentos</h2><p>Busque pela tarefa ou navegue pelas áreas.</p></section><div class="chips"><a class="chip '+(!alvo?'marcado':'')+'" href="#/pops">Todos · '+todos.length+'</a>'+asAreas.map(a=>'<a class="chip '+(areaAberta===a?'marcado':'')+'" href="#/pops/'+encodeURIComponent(a.nome)+'">'+esc(a.nome)+'</a>').join('')+'</div>'+(areaAberta?'<div class="chips">'+(areaAberta.setores || []).map(st=>'<a class="chip '+(st===setorSel?'marcado':'')+'" href="#/pops/'+encodeURIComponent(st)+'">'+esc(st)+' · '+todos.filter(p=>p.setor===st).length+'</a>').join('')+'</div>':'')+'<section class="card"><div class="painel-grid"><div class="campo busca-global"><label for="pop-busca">Buscar neste grupo</label><input id="pop-busca" type="search" placeholder="Código, material ou instrução"></div><div class="campo"><label for="pop-filtro">Mostrar</label><select id="pop-filtro"><option value="todos">Todos os procedimentos</option><option value="pendentes">Minha leitura pendente</option><option value="lidos">Minha leitura em dia</option><option value="revisar">Precisam de revisão</option></select></div></div><p id="pop-contagem" class="dica" aria-live="polite"></p></section><div id="pop-resultados" class="conteudo-grid"></div>'+(souAdmin() || meusSetores().length?'<div class="acoes"><a class="botao" href="#/editor/pop/novo">Criar procedimento</a></div>':'')+'</div>';
   const pintar=()=>{
     const busca=$('#pop-busca').value, filtro=$('#pop-filtro').value;
     const encontrados=window.POPS_ORGANIZACAO.buscar({pops:daTela},busca).filter(p=>{const l=minhaLeitura(p.id),emDia=l?.versaoLida===(p.versao || '1.0');return filtro==='pendentes'?!emDia:filtro==='lidos'?emDia:filtro==='revisar'?!revisaoPop(p).validada:true;});
@@ -1538,7 +1538,7 @@ function renderMenu(app) {
 
 /* ══════════ rotas ══════════ */
 let ROTA = { nome: 'inicio', arg: '' };
-const ROTAS_ALUNO = ['inicio','','formacao','conquistas','avaliacoes','perfil','perfil-teste','meus','catalogo','pops','pop','fab','jornada','etapa','conhecimento','treinamento','biblioteca','videos','material','nrs','menu'];
+const ROTAS_ALUNO = ['inicio','','formacao','conquistas','avaliacoes','perfil','perfil-teste','meus','catalogo','pops','pop','letras-caixa','fab','jornada','etapa','conhecimento','treinamento','biblioteca','videos','material','nrs','menu'];
 function lerRota() {
   const h = location.hash.replace(/^#\/?/, '');
   const [nome, ...resto] = h.split('/');
@@ -1550,7 +1550,7 @@ function renderApp() {
   if (!SESSAO) { renderLogin(app); return; }
   _houveSessao = true;
   lerRota();
-  document.title = 'Escola Impresilk · ' + (({biblioteca:'Biblioteca',videos:'Vídeos',material:'Material de estudo','material-editor':'Preparar material',nrs:'Normas Regulamentadoras',perfil:'Perfil e Desenvolvimento','perfil-editor':'Preparar instrumento','perfil-teste':'Autoconhecimento',alunos:'Acompanhamento',aluno:'Cursos do aluno','jornada-editor':'Jornada pessoal','maquinas-escola':'Treinamentos por máquina',avaliacoes:'Avaliações',escola:'Gestão de cursos',formacao:'Curso','formacao-editor':'Preparar curso',conquistas:'Meu histórico',conhecimento:'Conhecimento',catalogo:'Catálogo',matriz:'Matriz de cargos',importar:'Importar pacote',inicio:'Início',pops:'POPs',pop:'POP',fab:'Fabricação',jornada:'Jornada de fabricação',etapa:'Etapa de fabricação',treinamento:'Treinamento',editor:'Editor',senha:'Trocar senha',pessoas:'Equipe',mapa:'Histórico anterior',meus:'Atribuições anteriores',menu:'Minha conta'})[ROTA.nome] || 'Início');
+  document.title = 'Escola Impresilk · ' + (({'letras-caixa':'Fabricação de letras-caixa',biblioteca:'Biblioteca',videos:'Vídeos',material:'Material de estudo','material-editor':'Preparar material',nrs:'Normas Regulamentadoras',perfil:'Perfil e Desenvolvimento','perfil-editor':'Preparar instrumento','perfil-teste':'Autoconhecimento',alunos:'Acompanhamento',aluno:'Cursos do aluno','jornada-editor':'Jornada pessoal','maquinas-escola':'Treinamentos por máquina',avaliacoes:'Avaliações',escola:'Gestão de cursos',formacao:'Curso','formacao-editor':'Preparar curso',conquistas:'Meu histórico',conhecimento:'Conhecimento',catalogo:'Catálogo',matriz:'Matriz de cargos',importar:'Importar pacote',inicio:'Início',pops:'POPs',pop:'POP',fab:'Fabricação',jornada:'Jornada de fabricação',etapa:'Etapa de fabricação',treinamento:'Treinamento',editor:'Editor',senha:'Trocar senha',pessoas:'Equipe',mapa:'Histórico anterior',meus:'Atribuições anteriores',menu:'Minha conta'})[ROTA.nome] || 'Início');
   // Enquanto a senha for a temporária, o app inteiro fica atrás desta tela.
   if (SESSAO.trocarSenha && ROTA.nome !== 'senha') { location.hash = '#/senha'; return; }
   // Aluno: Início, Catálogo, POPs e Fabricação e Conhecimento (e o que mora neles).
@@ -1572,6 +1572,7 @@ function renderApp() {
     'jornada-editor': a => ESCOLA_JORNADAS.render(a),
     'maquinas-escola': a => ESCOLA_MAQUINAS.render(a),
     'pops': (a) => renderPops(a),
+    'letras-caixa': a => window.ESCOLA_LETRAS.render(a),
     'pop': renderPop,
     'fab': renderFab,
     'jornada': renderJornada,

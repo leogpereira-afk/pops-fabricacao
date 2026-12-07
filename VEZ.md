@@ -1,5 +1,9 @@
 # Vez do Pops & Fabricação
 
+## Oficina de letras-caixa · 07/12/2026
+
+Vez de Codex. Integração da oficina na abertura de POPs e Fabricação, leitor com vídeos, decisões e PDFs em armazenamento privado. Ramo `codex/escola-letras-caixa`. Em 07/12, 467 testes passaram, incluindo restrição do bucket e crachás. No Chrome, 12 aulas reproduzíveis, capítulos e decisões, pausa durante a explicação, nova tentativa e navegação por teclado conferidos em desktop e celular.
+
 ## Trabalho atual · Manuais e treinamento por máquina · codex · 24/10/2026
 
 Estrutura aprovada por Léo. Em 25/10/2026, publicação e vinculação dos manuais reais autorizadas. Criar cursos em rascunho, sem atribuir pessoas nem aprovar tecnicamente. Publicar servidor antes da interface e verificar persistência produtiva. Clone /tmp/pops-manuais-20261024, ramo codex/manuais-escola-20261024. Vínculo por ID/revisão, cursos em rascunho, vídeos da biblioteca, atribuição individual RH/equipe existente, pontos e Silk existentes. Preservar permissões, históricos e dados reais.

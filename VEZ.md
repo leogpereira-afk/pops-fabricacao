@@ -1,5 +1,9 @@
 # Vez do Pops & Fabricação
 
+## Edições privadas e ficha de bancada · 07/12/2026
+
+Vez de Codex. Integração das fichas, links das aulas para o manual e publicação versionada no mesmo bucket. Ramo `codex/oficina-edicao-profissional`. Cada aula usa o título do catálogo e pode incluir uma ficha de bancada, a página correspondente no PDF e um exercício de mistura em volume. Os materiais permanecem privados. A seleção de edição usa ativação condicional com verificação do lote e retorno à anterior.
+
 ## Oficina de letras-caixa · 07/12/2026
 
 Vez de Codex. Integração da oficina na abertura de POPs e Fabricação, leitor com vídeos, decisões e PDFs em armazenamento privado. Ramo `codex/escola-letras-caixa`. Em 07/12, 467 testes passaram, incluindo restrição do bucket e crachás. No Chrome, 12 aulas reproduzíveis, capítulos e decisões, pausa durante a explicação, nova tentativa e navegação por teclado conferidos em desktop e celular.

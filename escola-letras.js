@@ -6,11 +6,12 @@ window.ESCOLA_LETRAS = (() => {
   const api = (operacao, dados = {}) => STORE.api('escola', {operacao: 'letras.' + operacao, ...dados});
   const respostas = new Map();
   const contaAtual = () => [SESSAO?.papel, SESSAO?.usuario, SESSAO?.colaboradorId].join('|');
-  let ultimaConta = '', pausasAtivas = true;
+  let ultimaConta = '', ultimaEdicao = '', pausasAtivas = true;
   const linkPDF = (url, texto) => '<a class="lc-doc" target="_blank" rel="noopener noreferrer" href="' + esc(url) + '">' + texto + ' <span aria-hidden="true">↗</span><span class="lc-sr"> (PDF, abre em outra aba)</span></a>';
 
   function limpar() {
     ultimaConta = '';
+    ultimaEdicao = '';
     pausasAtivas = true;
     respostas.clear();
   }
@@ -31,6 +32,71 @@ window.ESCOLA_LETRAS = (() => {
       }
     }
     return pacote.lessons;
+  }
+
+  function urlTecnica(valor) {
+    if (typeof valor !== 'string') return '';
+    try {
+      const url = new URL(valor);
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch { return ''; }
+  }
+
+  function ligarMistura(alvo, exemplo) {
+    const fonte = urlTecnica(exemplo?.source);
+    if (!fonte || exemplo.basis !== 'volume' || exemplo.unit !== 'mL' || !exemplo.product ||
+        !Array.isArray(exemplo.parts) || exemplo.parts.length < 2 ||
+        exemplo.parts.some(p => typeof p?.label !== 'string' || !p.label.trim() || !Number.isFinite(p.ratio) || p.ratio <= 0)) return;
+    const partes = exemplo.parts, soma = partes.reduce((n, p) => n + p.ratio, 0);
+    if (!Number.isFinite(soma)) return;
+    const volumes = [60, 120, 240], inicial = volumes.includes(exemplo.defaultTotal) ? exemplo.defaultTotal : 120;
+    const numero = n => n.toLocaleString('pt-BR', {maximumFractionDigits:2});
+    const quantidade = n => (Math.abs(n - Math.round(n * 100) / 100) > 1e-8 ? '≈ ' : '') + numero(n);
+    const identificar = exemplo.manufacturer ? esc(exemplo.manufacturer) + ' · ' : '';
+    alvo.innerHTML = '<section class="lc-mistura" aria-labelledby="lc-mistura-titulo"><h3 id="lc-mistura-titulo">Treine a mistura</h3>' +
+      '<p class="lc-produto">' + identificar + esc(exemplo.product) + '</p>' +
+      '<fieldset><legend>Escolha o volume final</legend><div class="lc-volumes">' + volumes.map(v =>
+        '<label><input type="radio" name="lc-volume" value="' + v + '"' + (v === inicial ? ' checked' : '') + '><span>' + v + ' mL</span></label>').join('') +
+      '</div></fieldset><table><caption class="lc-sr">Componentes para o volume final selecionado</caption>' +
+      '<thead><tr><th scope="col">Componente</th><th scope="col">Partes</th><th scope="col">Volume (mL)</th></tr></thead>' +
+      '<tbody></tbody><tfoot></tfoot></table><p class="lc-conta" role="status" aria-live="polite" aria-atomic="true"></p>' +
+      '<a href="' + esc(fonte) + '" target="_blank" rel="noopener noreferrer">Ficha técnica do fabricante <span aria-hidden="true">↗</span><span class="lc-sr"> (abre em outra aba)</span></a></section>';
+    const calcular = total => {
+      alvo.querySelector('tbody').innerHTML = partes.map(p => '<tr><th scope="row">' + esc(p.label) + '</th><td>' +
+        numero(p.ratio) + '</td><td>' + quantidade(total * p.ratio / soma) + '</td></tr>').join('');
+      alvo.querySelector('tfoot').innerHTML = '<tr><th scope="row">Total</th><td>' + numero(soma) + '</td><td>' + numero(total) + '</td></tr>';
+      alvo.querySelector('.lc-conta').textContent = 'Para ' + numero(total) + ' mL de mistura, uma parte equivale a ' + quantidade(total / soma) + ' mL.';
+    };
+    alvo.querySelector('fieldset').onchange = e => calcular(Number(e.target.value));
+    calcular(inicial);
+  }
+
+  function fichaDeBancada(bench) {
+    if (!bench || typeof bench !== 'object') return '';
+    const temTexto = valor => typeof valor === 'string' && valor.trim();
+    const itens = lista => Array.isArray(lista) ? lista : [];
+    const bloco = (titulo, conteudo) => conteudo ? '<section><h4>' + titulo + '</h4>' + conteudo + '</section>' : '';
+    const lista = (titulo, valores, ordenada = false) => {
+      const linhas = itens(valores).filter(temTexto).map(s => '<li>' + esc(s) + '</li>').join('');
+      const tag = ordenada ? 'ol' : 'ul';
+      return bloco(titulo, linhas && '<' + tag + '>' + linhas + '</' + tag + '>');
+    };
+    const desvios = itens(bench.deviations).filter(d => temTexto(d?.when) && temTexto(d?.action)).map(d =>
+      '<dt>' + esc(d.when) + '</dt><dd>' + esc(d.action) + '</dd>').join('');
+    const cores = itens(bench.palette).filter(c => temTexto(c?.label) && /^#[a-f0-9]{6}$/i.test(c?.hex)).map(c =>
+      '<li><span aria-hidden="true" style="background-color:' + c.hex + '"></span>' + esc(c.label) + '</li>').join('');
+    const fontes = itens(bench.sources).map(f => {
+      if (!temTexto(f?.title) || !temTexto(f?.url)) return '';
+      const url = urlTecnica(f.url);
+      if (!url) return '';
+      return '<li><a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(f.title) +
+        ' <span aria-hidden="true">↗</span><span class="lc-sr"> (abre em outra aba)</span></a></li>';
+    }).join('');
+    const conteudo = lista('Materiais', bench.materials) + lista('Preparação', bench.preparation, true) +
+      lista('O que conferir para liberar', bench.release) + bloco('Se houver desvio', desvios && '<dl>' + desvios + '</dl>') +
+      bloco('Cores de referência', cores && '<ul class="lc-amostras">' + cores + '</ul>') +
+      bloco('Documentação técnica', fontes && '<ul>' + fontes + '</ul>');
+    return conteudo && '<details class="lc-ficha"><summary>Ficha de bancada</summary><div class="lc-ficha-grid">' + conteudo + '</div></details>';
   }
 
   function desenharDecisao(painel, aula, novaAula) {
@@ -142,7 +208,7 @@ window.ESCOLA_LETRAS = (() => {
     const area = app.querySelector('.lc-corpo');
     const vigente = () => area.isConnected && location.hash === hash && conta === contaAtual();
     try {
-      const docs = await api('catalogo');
+      const docs = await api('catalogo', {protocolo:2});
       if (!vigente()) return;
       const manifest = await fetch(docs.catalogo, {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer'});
       if (!manifest.ok) throw Error('Não foi possível baixar a lista de aulas.');
@@ -150,21 +216,27 @@ window.ESCOLA_LETRAS = (() => {
       if (!vigente()) return;
       const n = arg ? aulas.findIndex(a => a.id === arg) : 0;
       if (n < 0) { area.innerHTML = '<p role="alert">Esta aula não faz parte da oficina.</p><a class="botao suave" href="#/letras-caixa">Ver primeira aula</a>'; return; }
-      const a = aulas[n];
-      const media = await api('midias', {video:a.video, poster:a.poster, captions:a.captions});
+      const a = aulas[n], edicao = docs.edicao || 'original';
+      if (ultimaEdicao !== edicao) { respostas.clear(); ultimaEdicao = edicao; }
+      const media = await api('midias', {edicao, video:a.video, poster:a.poster, captions:a.captions});
       if (!vigente()) return;
+      app.querySelector('.lc-cab').innerHTML = '<a href="#/pops">← POPs e Fabricação</a>' +
+        '<div class="lc-titulo-aula"><div class="lc-contexto">Fabricação de letras-caixa <span aria-hidden="true">/</span> Aula ' +
+        (n+1) + ' de ' + aulas.length + ' · ' + minutos(a.duration) + '</div><h1 id="lc-titulo-aula">' + esc(a.title) +
+        '</h1><p class="lc-resumo">' + esc(a.summary) + '</p></div>';
       const escolhas = aulas.map((x, i) => '<option value="' + esc(x.id) + '"' + (i === n ? ' selected' : '') + '>' + (i+1) + '. ' + esc(x.title) + '</option>').join('');
       const nav = aulas.map((x, i) => '<a href="' + rota(x.id) + '"' + (i === n ? ' aria-current="page"' : '') + '><span class="lc-num">' + String(i+1).padStart(2,'0') + '</span><span>' + esc(x.title) + '</span><small>' + minutos(x.duration) + '</small></a>').join('');
-      area.innerHTML = '<div class="lc-recursos">' + linkPDF(docs.manual,'Manual de oficina') + linkPDF(docs.moldes,'Moldes A4 · A, B e R') + '</div>' +
+      const pagina = Number.isSafeInteger(a.pdfPage) && a.pdfPage > 0 ? a.pdfPage : null;
+      const manual = pagina ? docs.manual.split('#')[0] + '#page=' + pagina : docs.manual;
+      area.innerHTML = '<div class="lc-recursos">' + linkPDF(manual, pagina ? 'Manual da aula · p. ' + pagina : 'Manual de oficina') + linkPDF(docs.moldes,'Moldes A4 · A, B e R') + '</div>' +
         '<div class="lc-layout"><aside class="lc-indice"><h2>Aulas da oficina</h2><nav aria-label="Aulas da oficina">' + nav + '</nav></aside>' +
-        '<section class="lc-aula"><div class="lc-escolher"><label for="lc-selecao">Escolher aula</label><select id="lc-selecao">' + escolhas + '</select></div>' +
-        '<div class="lc-metadado">Aula ' + (n+1) + ' de ' + aulas.length + ' · ' + minutos(a.duration) + '</div><h2 tabindex="-1">' + esc(a.title) + '</h2><p class="lc-resumo">' + esc(a.summary) + '</p>' +
+        '<section class="lc-aula" aria-labelledby="lc-titulo-aula"><div class="lc-escolher"><label for="lc-selecao">Escolher aula</label><select id="lc-selecao">' + escolhas + '</select></div>' +
         '<video class="lc-video" aria-label="' + esc(a.title) + '" controls playsinline crossorigin="anonymous" preload="metadata" poster="' + esc(media.poster) + '" src="' + esc(media.video) + '">' +
         '<track kind="captions" srclang="pt-BR" label="Português" default src="' + esc(media.captions) + '"></video><div class="lc-video-erro" role="status"></div>' +
         '<section class="lc-capitulos"><h3>Capítulos do vídeo</h3><nav aria-label="Capítulos do vídeo">' + a.chapters.map(c => '<button type="button" data-tempo="' + c.start + '"><span>' + minutos(c.start) + '</span>' + esc(c.title) + '</button>').join('') + '</nav></section>' +
         '<label class="lc-pausa-opcao"><input type="checkbox" data-pausa checked> Pausar para as decisões da aula</label>' +
         '<section class="lc-pausa-aviso" hidden aria-label="Pausa para decisão"><h3 tabindex="-1">Pausa para decidir</h3><p>' + esc(a.quiz[0].question) + '</p><div class="lc-pausa-acoes"><button class="botao mini" type="button" data-responder>Responder agora</button><button class="botao mini suave" type="button" data-rever>Rever o trecho anterior</button><button class="botao mini suave" type="button" data-continuar>Continuar vídeo</button></div></section>' +
-        '<section class="lc-decisoes"></section><nav class="lc-paginas" aria-label="Navegar entre aulas">' + (n ? '<a class="botao suave" href="' + rota(aulas[n-1].id) + '">← Aula anterior</a>' : '') +
+        fichaDeBancada(a.bench) + '<div class="lc-pratica"></div><section class="lc-decisoes"></section><nav class="lc-paginas" aria-label="Navegar entre aulas">' + (n ? '<a class="botao suave" href="' + rota(aulas[n-1].id) + '">← Aula anterior</a>' : '') +
         (n+1 < aulas.length ? '<a class="botao" href="' + rota(aulas[n+1].id) + '">Próxima aula →</a>' : '<a class="botao suave" href="#/pops">Voltar aos POPs</a>') + '</nav></section></div>';
       area.querySelector('select').onchange = e => { location.hash = rota(e.currentTarget.value); };
       const video = area.querySelector('video');
@@ -176,6 +248,7 @@ window.ESCOLA_LETRAS = (() => {
       };
       ligarCapitulos(video, area.querySelector('.lc-capitulos'), a);
       ligarPausa(video, area, a);
+      ligarMistura(area.querySelector('.lc-pratica'), a.mixExample);
       const progresso = () => {
         const lista = area.querySelectorAll('.lc-indice nav a');
         for (const [i, aula] of aulas.entries()) {

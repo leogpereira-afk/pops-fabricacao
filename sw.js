@@ -1,6 +1,6 @@
 // Service worker do Pops & Fabricação. Shell cacheado pra abrir sem sinal no
 // chão de fábrica; API NUNCA passa pelo cache (bypass por host supabase.co).
-const CACHE = 'pops-shell-v27-oficina-letras';
+const CACHE = 'pops-shell-v28-bancada';
 const SHELL = ['./', './index.html', './styles.css', './config.js', './auth.js',
   './store.js', './organizacao.js', './conhecimento.js', './treinamentos.js', './educacao.js', './academia.js', './escola-gestao.js', './escola-jornadas.js', './escola-maquinas.js', './escola-catalogo.js', './escola-letras.js', './app.js', './logo-impresilk.png', './manifest.webmanifest',
   // Entrada, próximo passo e incentivo confirmado disponíveis no shell local.

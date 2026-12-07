@@ -101,15 +101,29 @@ export async function escola(body: any, ctx: any) {
   // A oficina compartilha o acesso de leitura de POPs. O crachá pessoal já
   // passou pela conferência da Escola (ou do vínculo ativo do aluno).
   if (body.operacao === 'letras.catalogo' || body.operacao === 'letras.midias') {
+    // Clientes antigos consultam o pacote original inteiro. A tela nova fixa a
+    // edição do catálogo na chamada de mídias, inclusive durante uma ativação.
+    const catalogo = body.operacao === 'letras.catalogo';
+    let edicao = 'original';
+    if ((catalogo && body.protocolo === 2) || (!catalogo && body.edicao !== undefined)) {
+      const { data, error } = await sb.from('pops_oficina_publicacao').select('atual,anterior').eq('id', true).maybeSingle();
+      if (error || !data?.atual) fail('Não foi possível consultar a edição da oficina.', 503);
+      edicao = catalogo ? data.atual : body.edicao;
+      if (typeof edicao !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(edicao) || edicao.length > 64)
+        fail('Identificador de edição inválido.');
+      if (edicao !== data.atual && edicao !== data.anterior)
+        fail('A edição da oficina mudou. Reabra a aula para carregar a edição disponível.', 409);
+    }
+    const raiz = edicao === 'original' ? '' : 'edicoes/' + edicao + '/';
     const bucket = sb.storage.from('pops-escola-letras');
     const assinar = async (path: string) => {
-      const { data, error } = await bucket.createSignedUrl(path, 3600);
+      const { data, error } = await bucket.createSignedUrl(raiz + path, 3600);
       if (error || !data?.signedUrl) fail('O material da oficina está indisponível. Tente novamente.', 503);
       return data.signedUrl;
     };
     if (body.operacao === 'letras.catalogo') {
       const [catalogo, manual, moldes] = await Promise.all(['aulas/aulas.json', 'manual.pdf', 'moldes.pdf'].map(assinar));
-      return { ok: true, catalogo, manual, moldes };
+      return { ok: true, edicao, catalogo, manual, moldes };
     }
     const { video, poster, captions } = body;
     if (typeof video !== 'string' || !/^aulas\/[a-zA-Z0-9_-]{1,96}\.mp4$/.test(video)

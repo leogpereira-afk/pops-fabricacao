@@ -30,3 +30,31 @@ test('oficina assina só os três formatos de aula dentro do bucket dedicado', a
     assert.equal((await b.call({...midias, ...alterar})).status, 400);
   }
 });
+
+test('catálogo novo fixa a edição e a mídia usa a mesma raiz durante a troca', async () => {
+  const politica = {id:true,atual:'edicao-dois',anterior:'edicao-um'};
+  const b = backend({tables:{pops_oficina_publicacao:[politica]}});
+  for (const legado of [catalogo,midias]) {
+    const r = await b.call(legado);
+    assert.equal(r.status, 200);
+    assert.doesNotMatch(decodeURIComponent(r.body.catalogo || r.body.video), /edicoes\//);
+  }
+  const docs = (await b.call({...catalogo,protocolo:2})).body;
+  assert.equal(docs.edicao,'edicao-dois');
+  for(const k of ['catalogo','manual','moldes']) assert.ok(decodeURIComponent(docs[k]).includes('edicoes/edicao-dois/'));
+  for(const edicao of ['edicao-dois','edicao-um']) {
+    const r = await b.call({...midias,edicao});
+    assert.equal(r.status,200);
+    for (const k of ['video','captions','poster']) assert.ok(decodeURIComponent(r.body[k]).includes('edicoes/'+edicao+'/aulas/'));
+  }
+  assert.equal((await b.call({...midias,edicao:'inedita'})).status,409);
+  assert.equal((await b.call({...midias,edicao:'../inedita'})).status,400);
+  assert.equal((await b.call({...catalogo,protocolo:2},{},{semCracha:true})).status,401);
+  assert.equal((await b.call({...midias,edicao:'edicao-dois'},{},{semCracha:true,xToken:'maquina-ficticia'})).status,401);
+  assert.equal((await backend().call({...catalogo,protocolo:2})).status,503);
+  const ficha={id:'rh1',nome:'Pessoa Fictícia',idPessoa:'100001',setor:'Produção'};
+  const aluno=backend({tables:{pops_oficina_publicacao:[politica],registros:[{id:ficha.id,colecao:'colaboradores',apagado:false,registro:ficha}]}});
+  const opcoes={token:jwtAluno()};
+  assert.equal((await aluno.call({...catalogo,protocolo:2},{},opcoes)).body.edicao,'edicao-dois');
+  assert.equal((await aluno.call({...midias,edicao:'inedita'},{},opcoes)).status,409);
+});

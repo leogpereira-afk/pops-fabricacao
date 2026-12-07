@@ -8,8 +8,61 @@ window.ESCOLA_LETRAS = (() => {
   const contaAtual = () => [SESSAO?.papel, SESSAO?.usuario, SESSAO?.colaboradorId].join('|');
   let ultimaConta = '', ultimaEdicao = '', pausasAtivas = true;
   const linkPDF = (url, texto) => '<a class="lc-doc" target="_blank" rel="noopener noreferrer" href="' + esc(url) + '">' + texto + ' <span aria-hidden="true">↗</span><span class="lc-sr"> (PDF, abre em outra aba)</span></a>';
+  const nomeManual = 'Manual-de-Fabricacao-de-Letras-Caixa-Impresilk.pdf';
+  let downloadAtual;
+
+  function ligarDownload(alvo, edicaoDaAula) {
+    alvo.innerHTML = '<button class="lc-baixar" type="button"><span aria-hidden="true">↓</span> Baixar manual completo (PDF)</button><span class="lc-baixar-status" role="status" aria-live="polite"></span>';
+    const botao = alvo.querySelector('button'), aviso = alvo.querySelector('[role="status"]');
+    const conta = contaAtual(), hash = location.hash;
+    if (downloadAtual?.conta !== conta || downloadAtual.hash !== hash || downloadAtual.edicao !== edicaoDaAula)
+      downloadAtual = {conta, hash, edicao:edicaoDaAula, ocupado:false, mensagem:''};
+    // A sincronização da biblioteca redesenha a mesma rota durante a transferência.
+    const estado = downloadAtual;
+    estado.pintar = () => {
+      if (estado.ocupado) botao.setAttribute('aria-busy', 'true');
+      else botao.removeAttribute('aria-busy');
+      aviso.textContent = estado.mensagem;
+    };
+    estado.pintar();
+    botao.onclick = async () => {
+      if (estado.ocupado) return;
+      const vigente = () => downloadAtual === estado && conta === contaAtual() && hash === location.hash;
+      estado.ocupado = true;
+      estado.mensagem = 'Preparando o PDF…';
+      estado.pintar();
+      try {
+        const docs = await api('catalogo', {protocolo:2});
+        if (!vigente()) return;
+        if (edicaoDaAula && (docs.edicao || 'original') !== edicaoDaAula) throw Error('A edição mudou. Reabra a oficina para baixar o manual atualizado.');
+        const url = new URL(docs.manual);
+        url.searchParams.set('download', nomeManual);
+        const resposta = await fetch(url, {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer'});
+        if (!resposta.ok) throw Error('O armazenamento não entregou o manual. Tente baixar novamente.');
+        const pdf = await resposta.blob();
+        if (await pdf.slice(0,5).text() !== '%PDF-') throw Error('O arquivo recebido é inválido. Tente baixar novamente.');
+        if (!vigente()) return;
+        const href = URL.createObjectURL(pdf), link = document.createElement('a');
+        link.href = href;
+        link.download = nomeManual;
+        link.hidden = true;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 60000);
+        estado.mensagem = 'PDF enviado aos downloads do navegador.';
+      } catch (e) {
+        estado.mensagem = e instanceof TypeError ? 'Falha de conexão. Tente baixar novamente.' : (e.message || 'Não foi possível baixar o PDF. Tente novamente.');
+      } finally {
+        estado.ocupado = false;
+        if (vigente()) estado.pintar();
+        else estado.mensagem = '';
+      }
+    };
+  }
 
   function limpar() {
+    downloadAtual = null;
     ultimaConta = '';
     ultimaEdicao = '';
     pausasAtivas = true;
@@ -228,7 +281,7 @@ window.ESCOLA_LETRAS = (() => {
       const nav = aulas.map((x, i) => '<a href="' + rota(x.id) + '"' + (i === n ? ' aria-current="page"' : '') + '><span class="lc-num">' + String(i+1).padStart(2,'0') + '</span><span>' + esc(x.title) + '</span><small>' + minutos(x.duration) + '</small></a>').join('');
       const pagina = Number.isSafeInteger(a.pdfPage) && a.pdfPage > 0 ? a.pdfPage : null;
       const manual = pagina ? docs.manual.split('#')[0] + '#page=' + pagina : docs.manual;
-      area.innerHTML = '<div class="lc-recursos">' + linkPDF(manual, pagina ? 'Manual da aula · p. ' + pagina : 'Manual de oficina') + linkPDF(docs.moldes,'Moldes A4 · A, B e R') + '</div>' +
+      area.innerHTML = '<div class="lc-recursos"><span class="lc-download"></span>' + linkPDF(manual, pagina ? 'Manual da aula · p. ' + pagina : 'Abrir manual de oficina') + linkPDF(docs.moldes,'Moldes A4 · A, B e R') + '</div>' +
         '<div class="lc-layout"><aside class="lc-indice"><h2>Aulas da oficina</h2><nav aria-label="Aulas da oficina">' + nav + '</nav></aside>' +
         '<section class="lc-aula" aria-labelledby="lc-titulo-aula"><div class="lc-escolher"><label for="lc-selecao">Escolher aula</label><select id="lc-selecao">' + escolhas + '</select></div>' +
         '<video class="lc-video" aria-label="' + esc(a.title) + '" controls playsinline crossorigin="anonymous" preload="metadata" poster="' + esc(media.poster) + '" src="' + esc(media.video) + '">' +
@@ -238,6 +291,7 @@ window.ESCOLA_LETRAS = (() => {
         '<section class="lc-pausa-aviso" hidden aria-label="Pausa para decisão"><h3 tabindex="-1">Pausa para decidir</h3><p>' + esc(a.quiz[0].question) + '</p><div class="lc-pausa-acoes"><button class="botao mini" type="button" data-responder>Responder agora</button><button class="botao mini suave" type="button" data-rever>Rever o trecho anterior</button><button class="botao mini suave" type="button" data-continuar>Continuar vídeo</button></div></section>' +
         fichaDeBancada(a.bench) + '<div class="lc-pratica"></div><section class="lc-decisoes"></section><nav class="lc-paginas" aria-label="Navegar entre aulas">' + (n ? '<a class="botao suave" href="' + rota(aulas[n-1].id) + '">← Aula anterior</a>' : '') +
         (n+1 < aulas.length ? '<a class="botao" href="' + rota(aulas[n+1].id) + '">Próxima aula →</a>' : '<a class="botao suave" href="#/pops">Voltar aos POPs</a>') + '</nav></section></div>';
+      ligarDownload(area.querySelector('.lc-download'), edicao);
       area.querySelector('select').onchange = e => { location.hash = rota(e.currentTarget.value); };
       const video = area.querySelector('video');
       if (retomarEm > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = Math.min(retomarEm, video.duration || retomarEm); }, {once:true});
@@ -263,5 +317,5 @@ window.ESCOLA_LETRAS = (() => {
       area.querySelector('button').onclick = () => render(app);
     }
   }
-  return {render, limpar};
+  return {render, limpar, ligarDownload};
 })();

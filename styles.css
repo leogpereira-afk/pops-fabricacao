@@ -988,6 +988,12 @@ summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: 6px 0 12
 .lc-destaque h1 { color:white; font-size:clamp(29px,4vw,47px); line-height:1.08; margin:.32em 0; }
 .lc-destaque p { max-width:570px; color:#e5eaf0; margin:12px 0 20px; }
 .lc-destaque .botao,.lc-paginas .botao:not(.suave) { background:#ffca69; color:#172838; }
+.lc-acoes,.lc-download { display:flex; align-items:center; flex-wrap:wrap; gap:9px; }
+.lc-baixar { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:9px 14px; border:1px solid #213e51; border-radius:7px; background:#213e51; color:white; font:inherit; font-weight:700; cursor:pointer; }
+.lc-destaque .lc-baixar { border-color:#a7bac8; color:white; background:transparent; }
+.lc-baixar[aria-busy="true"] { cursor:progress; }
+.lc-baixar-status { font-size:14px; line-height:1.35; }
+.lc-baixar-status:empty { display:none; }
 .lc-procedimentos { margin:30px 0 12px; }
 .lc-procedimentos h2,.lc-procedimentos p { margin:3px 0; }
 .lc-oficina { max-width:1160px; }

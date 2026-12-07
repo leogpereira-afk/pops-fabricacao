@@ -1,5 +1,9 @@
 # Vez do Pops & Fabricação
 
+## Download do manual na escola · 07/12/2026
+
+Vez de Codex. Ação de baixar o PDF completo na abertura de POPs e nas aulas. Cada clique consulta a edição no servidor com a conta pessoal e baixa o anexo do bucket privado. A visualização na página da aula segue disponível.
+
 ## Edições privadas e ficha de bancada · 07/12/2026
 
 Vez de Codex. Integração das fichas, links das aulas para o manual e publicação versionada no mesmo bucket. Ramo `codex/oficina-edicao-profissional`. Cada aula usa o título do catálogo e pode incluir uma ficha de bancada, a página correspondente no PDF e um exercício de mistura em volume. Os materiais permanecem privados. A seleção de edição usa ativação condicional com verificação do lote e retorno à anterior.

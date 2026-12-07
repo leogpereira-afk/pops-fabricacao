@@ -987,7 +987,6 @@ summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: 6px 0 12
 .lc-destaque .eyebrow { color:#ffca69; }
 .lc-destaque h1 { color:white; font-size:clamp(29px,4vw,47px); line-height:1.08; margin:.32em 0; }
 .lc-destaque p { max-width:570px; color:#e5eaf0; margin:12px 0 20px; }
-.lc-destaque img { width:clamp(80px,15vw,148px); height:auto; object-fit:contain; }
 .lc-destaque .botao,.lc-paginas .botao:not(.suave) { background:#ffca69; color:#172838; }
 .lc-procedimentos { margin:30px 0 12px; }
 .lc-procedimentos h2,.lc-procedimentos p { margin:3px 0; }
@@ -1035,7 +1034,6 @@ summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: 6px 0 12
 }
 @media(max-width:530px) {
   .lc-destaque { gap:5px; }
-  .lc-destaque img { display:none; }
   .lc-recursos { gap:6px; margin-bottom:16px; }
   .lc-doc { font-size:13px; padding:8px 10px; }
   .lc-paginas .botao { min-height:44px; }

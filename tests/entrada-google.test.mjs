@@ -190,14 +190,21 @@ test('usuário e senha da equipe seguem iguais, com a senha aberta pelo link', a
   assert.equal(t.user().papel, 'equipe');
 });
 
-test('recusa do Google abre a senha e mostra a frase do servidor', () => {
+test('recusa no botão do Google abre a senha e a abertura continua em Sou aluno', async () => {
   const t = tela({ google: googleOk() });
-  t.ctx.window.__entradaGoogle = { motivo: 'pendente', erro: 'A direção ainda não aprovou.' };
   t.rodar('renderLogin(document.querySelector("#app"))');
+  await esperar();
+  assert.equal(t.app.querySelector('#lg-porta-aluno').attributes['aria-selected'], 'true');
+  assert.equal(t.app.querySelector('#lg-painel-adm').hidden, true);
+  t.app.querySelector('#lg-porta-adm').onclick();
+  t.ctx.fetch = async () => ({ ok: false, status: 401, json: async () => ({ ok: false, motivo: 'pendente', erro: 'A direção ainda não aprovou.' }) });
+  await t.rodar('entrarPeloBotaoGoogle("id-token-ficticio")');
+  await esperar();
   assert.equal(t.app.querySelector('#lg-porta-adm').attributes['aria-selected'], 'true');
   assert.equal(t.app.querySelector('#lg-senha-bloco').hidden, false);
+  assert.equal(t.app.querySelector('#lg-abrir-senha').attributes['aria-expanded'], 'true');
   assert.match(t.app.querySelector('#lg-google-aviso').textContent, /A direção ainda não aprovou/);
-  assert.equal(t.app.querySelector('#lg-painel-aluno').querySelector('#lg-id').attributes.inputmode, 'numeric');
+  assert.equal(t.app.querySelector('#lg-id').attributes.inputmode, 'numeric');
 });
 
 test('Sair da equipe chama aoSair; Sair do aluno não', () => {
@@ -256,54 +263,36 @@ function bootDe({ sessao = null, cracha = '', entrar, semAuto = false, relogio }
   return { ev, user: () => user, ctx };
 }
 
-test('abertura sem crachá entra pelo Google e grava a sessão da equipe', async () => {
-  let token = '';
-  let sistema = '', chave = '';
-  const h = bootDe({
-    entrar: async (s, c) => { sistema = s; chave = c; token = 'tok-google'; return { token: 'tok-google' }; },
-  });
-  h.ctx.AUTH.temCracha = () => !!token;
-  h.ctx.AUTH.cracha = () => token;
-  await esperar();
-  assert.equal(sistema, 'pops');
-  assert.equal(chave, 'pops_cracha');
-  assert.equal(h.ev.entrando, 1);
-  assert.equal(h.user().origemLogin, 'google');
-  assert.equal(h.user().papel, 'equipe');
-  assert.equal(h.ev.aluno, 0, 'não apaga o crachá do aluno');
-});
-
-test('sem sessão do Google a tela de entrada volta; aluno com sessão não tenta o Google', async () => {
-  let token = '';
-  const h = bootDe({ entrar: async () => ({ motivo: 'silencio' }) });
-  h.ctx.AUTH.temCracha = () => !!token;
-  await esperar();
-  assert.equal(h.ev.entrando, 1);
-  assert.equal(h.ev.app, 1);
-  assert.equal(h.ctx.window.__entradaGoogle.motivo, 'silencio');
-  assert.equal(h.user(), null);
+test('a abertura não entra sozinha com o Google, mesmo com sessão disponível', async () => {
   let chamou = false;
+  const h = bootDe({ entrar: async () => { chamou = true; return { token: 'tok-google' }; } });
+  await esperar();
+  assert.equal(chamou, false);
+  assert.equal(h.ev.entrando, 0);
+  assert.equal(h.ev.app, 1);
+  assert.equal(h.user(), null);
   const aluno = bootDe({ sessao: { usuario: 'aluno:rh1', nome: 'Ana', papel: 'aluno' }, entrar: async () => { chamou = true; return {}; } });
   await esperar();
   assert.equal(chamou, false);
   assert.equal(aluno.ev.entrando, 0);
-  const teto = [];
-  let token2 = '';
-  const lento = bootDe({
-    entrar: () => new Promise(() => {}),
-    relogio: (fn, ms) => { if (ms === 8000) teto.push(fn); return 1; },
-  });
-  lento.ctx.AUTH.temCracha = () => !!token2;
-  assert.equal(lento.ev.entrando, 1);
-  assert.equal(lento.ev.app, 0);
-  teto[0]();
-  assert.equal(lento.ev.app, 1, 'oito segundos devolvem a tela de entrada');
+  assert.equal(aluno.user().papel, 'aluno');
+});
+
+test('crachá já plantado segue pelo caminho de sempre, sem chamar o Google', async () => {
+  let chamou = false;
+  const h = bootDe({ cracha: 'ja-plantado', entrar: async () => { chamou = true; return { token: 'outro' }; } });
+  await esperar();
+  assert.equal(chamou, false);
+  assert.equal(h.user().usuario, 'ana');
+  assert.equal(h.user().papel, 'equipe');
+  assert.equal(h.user().origemLogin, undefined);
 });
 
 test('o script do Google é deste repositório e entra no shell publicado', () => {
   assert.match(ler('index.html'), /<script src="\.\/entrada-google\.js"><\/script>/);
   assert.doesNotMatch(ler('index.html'), /painel-impresilk\/snippets/);
   assert.match(ler('sw.js'), /'\.\/entrada-google\.js'/);
-  assert.match(ler('app.js'), /entrarSistema\('pops', 'pops_cracha'\)/);
+  assert.doesNotMatch(ler('app.js'), /entrarSistema\(/);
+  assert.match(ler('app.js'), /auto_select:false/);
   assert.match(ler('app.js'), /EntradaGoogle\.aoSair\(\)/);
 });

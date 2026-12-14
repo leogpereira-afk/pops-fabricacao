@@ -2,7 +2,7 @@
 
 ## Entrada com Google da equipe · 14/12/2026
 
-Trabalho em paralelo, pedido pelo dono, sem tomar a vez da oficina nem dos manuais. A equipe entra com o Google da Entrada Única (sistema `pops`, crachá `pops_cracha`). A porta do aluno e `pops_cracha_aluno` não mudam. Sem merge e sem publicação.
+Trabalho em paralelo, pedido pelo dono, sem tomar a vez da oficina nem dos manuais. A equipe entra com o Google da Entrada Única (sistema `pops`, crachá `pops_cracha`) só pelo botão em Administração. Em 14/12 o Léo desligou a entrada automática na abertura: o aparelho da fábrica é compartilhado e a tela continua abrindo em “Sou aluno”. A porta do aluno e `pops_cracha_aluno` não mudam. Sem merge e sem publicação.
 
 Vez da oficina e dos manuais: Codex. Este ramo não transfere essa vez.
 

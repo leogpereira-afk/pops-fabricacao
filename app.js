@@ -443,7 +443,6 @@ function sairDaConta() {
   if (aluno) AUTH.esquecerAluno();
   else {
     try { if (typeof window !== 'undefined' && window.EntradaGoogle) window.EntradaGoogle.aoSair(); } catch { /* a saída da equipe segue */ }
-    try { if (typeof window !== 'undefined') window.__entradaGoogle = null; } catch { /* sem aviso */ }
     AUTH.esquecer();
   }
   STORE.setUser(null); SESSAO = null; location.hash = '#/'; renderApp();
@@ -555,20 +554,15 @@ function ligarTopo() {
 // Duas portas (pedido do Léo, 14/10/2026: "o acesso na escola é feito pelo id do
 // RH e o seu primeiro nome minúsculo; a senha fica pros adm"). "Sou aluno" é a
 // padrão: ID do RH e primeiro nome, sem senha. "Administração" é a da equipe:
-// Google da Entrada Única em destaque, usuário e senha recolhidos.
+// o Google entra só no clique do botão. Não há entrada silenciosa na abertura
+// (aparelho compartilhado na fábrica). Usuário e senha ficam recolhidos.
 // Link pedido antes de entrar (por exemplo, um curso mandado pelo líder): depois de
 // entrar, a pessoa volta para ele. O renderApp continua barrando o que não é dela.
 let _rotaPedida='',_houveSessao=false,_googleLogin=0;
 const rotaDepoisDeEntrar=()=>{const r=_rotaPedida;_rotaPedida='';return /^#\/[a-z]/.test(r)&&!/^#\/senha/.test(r)?r:'#/';};
 const AVISO_BOTAO_GOOGLE='Não consegui carregar o botão do Google. Entre com usuário e senha.';
 const MOTIVOS_SENHA_GOOGLE=new Set(['pendente','nao_vinculada','desativada','revogada','sem-client-id','script']);
-function temEntradaGoogle(){return typeof window!=='undefined'&&window.EntradaGoogle&&typeof window.EntradaGoogle.entrarSistema==='function';}
-function loginEmUso(){return ['#lg-id','#lg-nome','#lg-u','#lg-s'].some(sel=>{const el=$(sel);return el&&String(el.value||'').trim();});}
-function renderEntrando(){
-  const app=$('#app');if(!app)return;
-  document.title='Escola Impresilk · Entrada';
-  app.innerHTML='<div class="tela-login"><div class="cartao-login cartao-entrando" role="status" aria-live="polite" aria-busy="true"><img src="./logo-impresilk.png" alt="Impresilk"><p class="entrando-texto">Entrando…</p></div></div>';
-}
+function temEntradaGoogle(){return typeof window!=='undefined'&&window.EntradaGoogle&&typeof window.EntradaGoogle.clientId==='function';}
 function senhaEquipeAberta(aberta){
   const bloco=$('#lg-senha-bloco'),bt=$('#lg-abrir-senha');
   if(bloco)bloco.hidden=!aberta;
@@ -609,6 +603,7 @@ async function prepararGoogle(){
   try{gis=await comTeto(carregarScriptGoogle(),8000);}catch{if(vez===_googleLogin&&$('#lg-google-botao')?.isConnected)googleFalhou();return;}
   if(vez!==_googleLogin||!$('#lg-google-botao')?.isConnected)return;
   try{
+    // auto_select fica desligado: neste sistema o Google não entra sozinho na abertura.
     gis.initialize({client_id:id,callback:resp=>{if(resp&&resp.credential)entrarPeloBotaoGoogle(resp.credential);},ux_mode:'popup',auto_select:false,cancel_on_tap_outside:true});
     const caixa=$('#lg-google-botao');
     if(caixa.replaceChildren)caixa.replaceChildren();else caixa.innerHTML='';
@@ -697,13 +692,6 @@ function renderLogin(app) {
   };
   const abrirSenha=$('#lg-abrir-senha');
   if(abrirSenha)abrirSenha.onclick=()=>{const aberta=!!$('#lg-senha-bloco')?.hidden;senhaEquipeAberta(aberta);if(aberta)$('#lg-u')?.focus();};
-  const previa=(typeof window!=='undefined'&&window.__entradaGoogle)||null;
-  if(typeof window!=='undefined')window.__entradaGoogle=null;
-  if(previa&&previa.erro){
-    abrirPorta('adm',false);
-    if(MOTIVOS_SENHA_GOOGLE.has(previa.motivo))senhaEquipeAberta(true);
-    avisoGoogle(previa.erro,'vermelho');
-  }
   if(google)prepararGoogle().catch(()=>googleFalhou());
 }
 function renderInicio(app) { return window.EDUCACAO.render(app); }
@@ -1706,77 +1694,41 @@ window.addEventListener('hashchange', renderApp);
 
 (function boot() {
   if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('./sw.js'); } catch {} }
+  renderApp();
   // O Painel guarda o crachá, mas não cria pops_user neste aparelho.
   // Só o servidor pode transformar esse crachá em uma sessão dos POPs.
-  // Sem sessão e sem crachá da equipe, tenta o Google em silêncio (teto de 8 s).
-  // A porta do aluno não entra aqui: sessão de aluno segue com o crachá dele.
-  const google = (typeof window !== 'undefined' && window.EntradaGoogle && typeof window.EntradaGoogle.entrarSistema === 'function') ? window.EntradaGoogle : null;
-  let semAuto = false;
-  try { semAuto = typeof localStorage !== 'undefined' && localStorage.getItem('impresilk_google_sem_auto') === '1'; } catch { semAuto = false; }
-  const tentarGoogle = !!(google && !SESSAO && !(AUTH.temCracha && AUTH.temCracha()) && !semAuto);
-  function seguirCracha(veioDoSilencio) {
-    if (SESSAO?.papel === 'aluno') {
-      // Sessão de aluno só segue com o crachá DELE ('pops_cracha_aluno', com sis,
-      // sub e ficha da sessão), nunca com o da Central que a Entrada Única do Painel
-      // guarda em 'pops_cracha'. Sem o dele, ou vencida no relógio deste aparelho:
-      // termina sem abrir dados, levando o cache do aluno.
-      if (!AUTH.crachaDe(SESSAO) || (SESSAO.validoAte && Date.parse(SESSAO.validoAte) <= Date.now())) {
-        encerrarSessaoAluno(FIM_ALUNO);
-      } else {
-        // identidadeRH com o crachá do aluno: 401 encerra a sessão pelo aviso do STORE.
-        const usuario = SESSAO.usuario;
-        atualizarIdentidadeRH().then(() => { if (SESSAO?.usuario !== usuario) return; STORE.trySync(); STORE.pull().then(() => { if (!ROTAS_DE_EDICAO.includes(ROTA.nome)) renderApp(); }); });
-      }
-      return;
+  // O Google não entra sozinho aqui: aluno e equipe dividem o navegador na fábrica.
+  // A equipe usa o botão em Administração. Quem já tem crachá plantado segue como antes.
+  if (SESSAO?.papel === 'aluno') {
+    // Sessão de aluno só segue com o crachá DELE ('pops_cracha_aluno', com sis,
+    // sub e ficha da sessão), nunca com o da Central que a Entrada Única do Painel
+    // guarda em 'pops_cracha'. Sem o dele, ou vencida no relógio deste aparelho:
+    // termina sem abrir dados, levando o cache do aluno.
+    if (!AUTH.crachaDe(SESSAO) || (SESSAO.validoAte && Date.parse(SESSAO.validoAte) <= Date.now())) {
+      encerrarSessaoAluno(FIM_ALUNO);
+    } else {
+      // identidadeRH com o crachá do aluno: 401 encerra a sessão pelo aviso do STORE.
+      const usuario = SESSAO.usuario;
+      atualizarIdentidadeRH().then(() => { if (SESSAO?.usuario !== usuario) return; STORE.trySync(); STORE.pull().then(() => { if (!ROTAS_DE_EDICAO.includes(ROTA.nome)) renderApp(); }); });
     }
-    if (!(SESSAO || (AUTH.temCracha && AUTH.temCracha()))) {
-      if (veioDoSilencio && !SESSAO) renderApp();
-      return;
-    }
+  } else if (SESSAO || AUTH.temCracha()) {
     // Crachá de aluno sem sessão de aluno não serve a ninguém.
-    // A entrada nova pelo Google não apaga pops_cracha_aluno: essa chave é do aluno.
-    if (!veioDoSilencio) AUTH.esquecerAluno?.();
+    AUTH.esquecerAluno?.();
     const usuario = SESSAO?.usuario, cracha = AUTH.cracha();
     AUTH.eu().then(async r => {
       if (AUTH.cracha() !== cracha || SESSAO?.usuario !== usuario) return;
-      if (r === false) {
-        try { if (typeof window !== 'undefined') window.EDUCACAO?.limparCacheAparelho?.(); } catch { /* sem cache */ }
-        // Google novo só tira o crachá da equipe. O da Central já plantado segue o Sair de sempre.
-        if (veioDoSilencio) { try { localStorage.removeItem('pops_cracha'); } catch { /* sem armazenamento */ } }
-        else AUTH.esquecer();
-        STORE.setUser(null); SESSAO = null; renderApp(); return;
-      }
+      if (r === false) { try { if (typeof window !== 'undefined') window.EDUCACAO?.limparCacheAparelho?.(); } catch { /* sem cache */ } AUTH.esquecer(); STORE.setUser(null); SESSAO = null; renderApp(); return; }
       if (r && r.usuario && r.papel) {
         const trocarSenha = r.trocarSenha === undefined
           ? (SESSAO?.usuario === r.usuario && !!SESSAO.trocarSenha) : !!r.trocarSenha;
-        const origem = veioDoSilencio && !SESSAO?.origemLogin ? { origemLogin: 'google' } : {};
-        if (!STORE.setUser({ ...SESSAO, usuario: r.usuario, nome: r.nome, papel: r.papel, trocarSenha, ...origem })) { if (veioDoSilencio && !SESSAO) renderApp(); return; }
+        if (!STORE.setUser({ ...SESSAO, usuario: r.usuario, nome: r.nome, papel: r.papel, trocarSenha })) return;
         SESSAO = STORE.getUser();
         if (!ROTAS_DE_EDICAO.includes(ROTA.nome)) renderApp();
       }
-      if (!SESSAO) { if (veioDoSilencio) renderApp(); return; }
+      if (!SESSAO) return;
       await atualizarIdentidadeRH();
       STORE.trySync(); STORE.pull().then(() => { if (!ROTAS_DE_EDICAO.includes(ROTA.nome)) renderApp(); });
     });
-  }
-  if (tentarGoogle) {
-    if (typeof renderEntrando === 'function') renderEntrando();
-    let vivo = true;
-    const teto = setTimeout(() => { if (!vivo || SESSAO) return; vivo = false; renderApp(); }, 8000);
-    google.entrarSistema('pops', 'pops_cracha').then(r => {
-      const tarde = !vivo;
-      if (SESSAO) return;
-      const emUso = typeof loginEmUso === 'function' && loginEmUso();
-      if (tarde && emUso) return;
-      vivo = false;
-      clearTimeout(teto);
-      try { if (typeof window !== 'undefined') window.__entradaGoogle = (r && r.token) ? null : (r || null); } catch { /* sem aviso */ }
-      if (r && r.token && AUTH.temCracha && AUTH.temCracha()) seguirCracha(true);
-      else if (!SESSAO) renderApp();
-    }).catch(() => { if (!vivo || SESSAO) return; vivo = false; clearTimeout(teto); if (!SESSAO) renderApp(); });
-  } else {
-    renderApp();
-    seguirCracha(false);
   }
   setInterval(() => { if (SESSAO && document.visibilityState === 'visible') { sincronizarAgora(); } }, 90000);
   document.addEventListener('visibilitychange', () => {

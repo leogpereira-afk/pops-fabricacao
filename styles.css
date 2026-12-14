@@ -395,8 +395,6 @@ summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: 6px 0 12
 .login-google-botao { min-height: 44px; max-width: 100%; }
 .login-senha-link { display: block; width: 100%; margin: 4px 0 16px; padding: 10px 8px; border: 0; background: transparent; color: var(--azul); font: inherit; font-size: 14.5px; font-weight: 700; line-height: 1.35; text-align: center; text-decoration: underline; cursor: pointer; min-height: 44px; }
 .login-senha-link:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
-.cartao-entrando { text-align: center; }
-.cartao-entrando .entrando-texto { margin: 12px 0 0; text-align: center; color: var(--cinza); font-size: 16px; }
 .cartao-login [role="tabpanel"] h2 { margin: 0; text-align: center; }
 .cartao-login #lg-id { font-size: 20px; letter-spacing: .18em; font-variant-numeric: tabular-nums; }
 /* Cartão "Entrada do aluno" (Gestão de cursos, só administração). */

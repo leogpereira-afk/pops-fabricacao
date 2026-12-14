@@ -1,5 +1,11 @@
 # Vez do Pops & Fabricação
 
+## Entrada com Google da equipe · 14/12/2026
+
+Trabalho em paralelo, pedido pelo dono, sem tomar a vez da oficina nem dos manuais. A equipe entra com o Google da Entrada Única (sistema `pops`, crachá `pops_cracha`). A porta do aluno e `pops_cracha_aluno` não mudam. Sem merge e sem publicação.
+
+Vez da oficina e dos manuais: Codex. Este ramo não transfere essa vez.
+
 ## Download do manual na escola · 07/12/2026
 
 Vez de Codex. Ação de baixar o PDF completo na abertura de POPs e nas aulas. Cada clique consulta a edição no servidor com a conta pessoal e baixa o anexo do bucket privado. A visualização na página da aula segue disponível.

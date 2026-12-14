@@ -17,7 +17,7 @@ try{
     const url=new URL(route.request().url());
     if(url.hostname==='pops-auditoria.local'){
       const name=url.pathname==='/'?'index.html':url.pathname.slice(1);
-      if(!['index.html','app.js','store.js','auth.js','config.js','organizacao.js','conhecimento.js','styles.css','logo-impresilk.png','manifest.webmanifest','icone-192.png'].includes(name))return route.abort();
+      if(!['index.html','app.js','store.js','auth.js','config.js','organizacao.js','conhecimento.js','entrada-google.js','styles.css','logo-impresilk.png','manifest.webmanifest','icone-192.png'].includes(name))return route.abort();
       const mime=name.endsWith('.js')?'text/javascript':name.endsWith('.css')?'text/css':name.endsWith('.png')?'image/png':'text/html';
       return route.fulfill({contentType:mime,body:await fs.readFile(path.join(root,name))});
     }

@@ -437,7 +437,15 @@ function sairDaConta() {
   }
   STORE.limparOutrosAlunos(null);
   // O aluno leva só o crachá dele: o da Central é da Entrada Única do Painel.
-  limparEscolaDoAparelho(); if (aluno) AUTH.esquecerAluno(); else AUTH.esquecer(); STORE.setUser(null); SESSAO = null; location.hash = '#/'; renderApp();
+  limparEscolaDoAparelho();
+  // Sair da equipe desliga a entrada automática do Google nesta origem.
+  // Sair do aluno não: o crachá da Central não é dele, e a trava vale para os outros sistemas.
+  if (aluno) AUTH.esquecerAluno();
+  else {
+    try { if (typeof window !== 'undefined' && window.EntradaGoogle) window.EntradaGoogle.aoSair(); } catch { /* a saída da equipe segue */ }
+    AUTH.esquecer();
+  }
+  STORE.setUser(null); SESSAO = null; location.hash = '#/'; renderApp();
   return true;
 }
 STORE.on('sessao', msg => {
@@ -545,25 +553,108 @@ function ligarTopo() {
 /* ══════════ telas ══════════ */
 // Duas portas (pedido do Léo, 14/10/2026: "o acesso na escola é feito pelo id do
 // RH e o seu primeiro nome minúsculo; a senha fica pros adm"). "Sou aluno" é a
-// padrão: ID do RH e primeiro nome, sem senha. "Administração" é a de sempre:
-// usuário e senha da Central, para administração, gestão e instrutores.
+// padrão: ID do RH e primeiro nome, sem senha. "Administração" é a da equipe:
+// o Google entra só no clique do botão. Não há entrada silenciosa na abertura
+// (aparelho compartilhado na fábrica). Usuário e senha ficam recolhidos.
 // Link pedido antes de entrar (por exemplo, um curso mandado pelo líder): depois de
 // entrar, a pessoa volta para ele. O renderApp continua barrando o que não é dela.
-let _rotaPedida='',_houveSessao=false;
+let _rotaPedida='',_houveSessao=false,_googleLogin=0;
 const rotaDepoisDeEntrar=()=>{const r=_rotaPedida;_rotaPedida='';return /^#\/[a-z]/.test(r)&&!/^#\/senha/.test(r)?r:'#/';};
+const AVISO_BOTAO_GOOGLE='Não consegui carregar o botão do Google. Entre com usuário e senha.';
+const MOTIVOS_SENHA_GOOGLE=new Set(['pendente','nao_vinculada','desativada','revogada','sem-client-id','script']);
+function temEntradaGoogle(){return typeof window!=='undefined'&&window.EntradaGoogle&&typeof window.EntradaGoogle.clientId==='function';}
+function senhaEquipeAberta(aberta){
+  const bloco=$('#lg-senha-bloco'),bt=$('#lg-abrir-senha');
+  if(bloco)bloco.hidden=!aberta;
+  if(bt)bt.setAttribute('aria-expanded',aberta?'true':'false');
+}
+function avisoGoogle(texto,tipo){
+  const el=$('#lg-google-aviso');if(!el)return;
+  el.innerHTML=texto?'<div class="aviso '+(tipo||'amarelo')+'">'+esc(texto)+'</div>':'';
+}
+function googleFalhou(texto){senhaEquipeAberta(true);avisoGoogle(texto||AVISO_BOTAO_GOOGLE,'amarelo');}
+function carregarScriptGoogle(){
+  const pronto=window.google&&window.google.accounts&&window.google.accounts.id;
+  if(pronto)return Promise.resolve(pronto);
+  return new Promise((resolve,reject)=>{
+    const head=document.head||document.querySelector('head');
+    if(!head||typeof head.appendChild!=='function'){reject(new Error('script'));return;}
+    const tag=document.createElement('script');
+    tag.src='https://accounts.google.com/gsi/client?hl=pt-BR';tag.async=true;
+    tag.onload=()=>{const api=window.google&&window.google.accounts&&window.google.accounts.id;if(api)resolve(api);else reject(new Error('sem google'));};
+    tag.onerror=()=>reject(new Error('script'));
+    head.appendChild(tag);
+  });
+}
+function comTeto(p,ms){
+  return new Promise((resolve,reject)=>{
+    const t=setTimeout(()=>reject(new Error('timeout')),ms);
+    Promise.resolve(p).then(v=>{clearTimeout(t);resolve(v);},e=>{clearTimeout(t);reject(e);});
+  });
+}
+async function prepararGoogle(){
+  const vez=++_googleLogin,EG=window.EntradaGoogle;
+  if(!EG||!$('#lg-google-botao'))return;
+  let id='';
+  try{id=await comTeto(EG.clientId(),8000);}catch{id='';}
+  if(vez!==_googleLogin||!$('#lg-google-botao')?.isConnected)return;
+  if(!id){googleFalhou();return;}
+  let gis;
+  try{gis=await comTeto(carregarScriptGoogle(),8000);}catch{if(vez===_googleLogin&&$('#lg-google-botao')?.isConnected)googleFalhou();return;}
+  if(vez!==_googleLogin||!$('#lg-google-botao')?.isConnected)return;
+  try{
+    // auto_select fica desligado: neste sistema o Google não entra sozinho na abertura.
+    gis.initialize({client_id:id,callback:resp=>{if(resp&&resp.credential)entrarPeloBotaoGoogle(resp.credential);},ux_mode:'popup',auto_select:false,cancel_on_tap_outside:true});
+    const caixa=$('#lg-google-botao');
+    if(caixa.replaceChildren)caixa.replaceChildren();else caixa.innerHTML='';
+    gis.renderButton(caixa,{type:'standard',theme:'outline',size:'large',text:'signin_with',shape:'rectangular',width:280,locale:'pt-BR',logo_alignment:'left'});
+  }catch{googleFalhou();}
+}
+async function entrarPeloBotaoGoogle(idToken){
+  if(!idToken)return;
+  avisoGoogle('','');
+  const rotulo=$('#lg-google-rotulo');if(rotulo)rotulo.textContent='Entrando…';
+  try{
+    const response=await fetch(window.API_BASE+'/acesso-entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'entrarGoogle',idToken})});
+    let b=null;try{b=await response.json();}catch{b=null;}
+    const token=b&&b.crachas&&b.crachas.pops&&b.crachas.pops.token;
+    if(!response.ok||!token){
+      const motivo=(b&&b.motivo)||'';
+      if(MOTIVOS_SENHA_GOOGLE.has(motivo))senhaEquipeAberta(true);
+      avisoGoogle((b&&b.erro)||'Não consegui entrar com o Google.','vermelho');
+      return;
+    }
+    // Só o crachá da equipe. pops_cracha_aluno fica com o aluno.
+    try{localStorage.removeItem('impresilk_google_sem_auto');localStorage.setItem('pops_cracha',token);}catch{throw new Error('Não consegui guardar a sessão neste aparelho.');}
+    await abrirSessaoGoogle();
+  }catch(err){
+    avisoGoogle(err&&err.message?err.message:'Não consegui entrar com o Google. Confira a internet e tente de novo.','vermelho');
+    senhaEquipeAberta(true);
+  }finally{if(rotulo&&rotulo.isConnected)rotulo.textContent='Entrar com Google';}
+}
+async function abrirSessaoGoogle(){
+  const r=await AUTH.eu();
+  if(r===false){try{localStorage.removeItem('pops_cracha');}catch{/* sem armazenamento */}throw new Error('Não consegui confirmar sua entrada. Tente de novo.');}
+  if(!r||!r.usuario||!r.papel)throw new Error('Sem conexão com o servidor. A entrada com Google precisa de internet.');
+  if(!STORE.setUser({usuario:r.usuario,nome:r.nome,papel:r.papel,trocarSenha:!!r.trocarSenha,origemLogin:'google'}))throw new Error('Não consegui guardar a sessão neste aparelho.');
+  SESSAO=STORE.getUser();_ultimoSync=null;await atualizarIdentidadeRH();STORE.trySync();STORE.pull();location.hash=r.trocarSenha?'#/senha':rotaDepoisDeEntrar();renderApp();
+}
 function renderLogin(app) {
   // Só o link aberto antes de qualquer sessão nesta aba: o da pessoa que saiu (ou
   // cuja sessão venceu) não passa para a próxima pessoa do aparelho.
   _rotaPedida=!_houveSessao&&location.hash&&location.hash!=='#/'&&location.hash!=='#'?location.hash:'';
   document.title="Escola Impresilk · Entrada";
+  const google=temEntradaGoogle();
+  const googleHtml=google?'<div class="login-google" id="lg-google"><p id="lg-google-rotulo">Entrar com Google</p><div id="lg-google-botao"></div></div><div id="lg-google-aviso" role="status"></div><button type="button" class="login-senha-link" id="lg-abrir-senha" aria-expanded="false" aria-controls="lg-senha-bloco">Não tem Google? Entrar com usuário e senha</button>':'';
+  const subAdm=google?'Administração, gestão e instrutores: a conta Google vinculada na Entrada Única.':'Administração, gestão e instrutores: o mesmo usuário e senha da Entrada Única.';
   app.innerHTML='<div class="tela-login"><div class="login-layout"><section class="login-apresentacao"><img class="silk silk-entrada" src="./silk/silk-boas-vindas-g.webp" width="208" height="334" alt="" aria-hidden="true" decoding="async"><div class="login-texto"><div class="eyebrow">ESCOLA IMPRESILK</div><h1>O jeito certo de fazer.<br>Ao alcance da equipe.</h1><p>Cursos da sua área, prova e prática no posto, com os procedimentos da casa sempre à mão.</p><div class="login-beneficios"><p><b>01</b> Comece pelo curso que a escola indica.</p><p><b>02</b> Pratique no posto com quem valida.</p><p><b>03</b> Consulte os POPs da sua tarefa.</p></div></div></section><div class="cartao-login"><img src="./logo-impresilk.png" alt="Impresilk">'+
     '<div class="login-portas" role="tablist" aria-label="Como você entra"><button type="button" role="tab" id="lg-porta-aluno" aria-controls="lg-painel-aluno" aria-selected="true">Sou aluno</button><button type="button" role="tab" id="lg-porta-adm" aria-controls="lg-painel-adm" aria-selected="false" tabindex="-1">Administração</button></div>'+
     '<section id="lg-painel-aluno" role="tabpanel" aria-labelledby="lg-porta-aluno"><h2>Entre com seu ID do RH</h2><p class="sub2">Seu ID do RH e seu primeiro nome. Não precisa de senha.</p><form id="lg-aluno" novalidate><div class="campo"><label for="lg-id">ID do RH (6 números)</label><input id="lg-id" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required aria-describedby="lg-id-ajuda"><p class="dica" id="lg-id-ajuda">O ID está no seu cadastro do RH. Não sabe o seu? Peça ao seu líder ou ao RH.</p></div><div class="campo"><label for="lg-nome">Primeiro nome</label><input id="lg-nome" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" required></div><div id="lg-aluno-erro" role="alert"></div><button class="botao largo" id="lg-aluno-entrar" type="submit">Entrar</button></form></section>'+
-    '<section id="lg-painel-adm" role="tabpanel" aria-labelledby="lg-porta-adm" hidden><h2>Administração</h2><p class="sub2">Administração, gestão e instrutores: o mesmo usuário e senha da Entrada Única.</p><form id="lg-form"><div class="campo"><label for="lg-u">Usuário</label><input id="lg-u" type="text" autocomplete="username" autocapitalize="none" required></div><div class="campo"><label for="lg-s">Senha</label><input id="lg-s" type="password" autocomplete="current-password" required></div><div id="lg-erro" role="alert"></div><button class="botao largo" id="lg-entrar" type="submit">Entrar</button><details class="login-alternativo"><summary>Outras formas de acesso</summary><div class="campo"><label for="lg-tipo">Tipo de conta</label><select id="lg-tipo"><option value="rh">Conta da equipe / RH</option><option value="legado">Senha própria antiga dos POPs</option></select></div><a href="https://leogpereira-afk.github.io/painel-impresilk/">Abrir a Entrada Única</a></details></form></section>'+
+    '<section id="lg-painel-adm" role="tabpanel" aria-labelledby="lg-porta-adm" hidden><h2>Administração</h2><p class="sub2">'+subAdm+'</p>'+googleHtml+'<div id="lg-senha-bloco"'+(google?' hidden':'')+'><form id="lg-form"><div class="campo"><label for="lg-u">Usuário</label><input id="lg-u" type="text" autocomplete="username" autocapitalize="none" required></div><div class="campo"><label for="lg-s">Senha</label><input id="lg-s" type="password" autocomplete="current-password" required></div><div id="lg-erro" role="alert"></div><button class="botao largo" id="lg-entrar" type="submit">Entrar</button><details class="login-alternativo"><summary>Outras formas de acesso</summary><div class="campo"><label for="lg-tipo">Tipo de conta</label><select id="lg-tipo"><option value="rh">Conta da equipe / RH</option><option value="legado">Senha própria antiga dos POPs</option></select></div><a href="https://leogpereira-afk.github.io/painel-impresilk/">Abrir a Entrada Única</a></details></form></div></section>'+
     '<p class="dica">O primeiro acesso precisa de internet. Depois de sincronizar, consulte os conteúdos disponíveis mesmo sem sinal.</p></div></div></div>';
   // Abas acessíveis: setas trocam de porta, como num grupo de abas.
   const portas=[['aluno','#lg-porta-aluno','#lg-painel-aluno','#lg-id'],['adm','#lg-porta-adm','#lg-painel-adm','#lg-u']];
-  const abrirPorta=(qual,foco)=>{for(const [nome,aba,painel,campo] of portas){const sim=nome===qual;$(aba).setAttribute('aria-selected',String(sim));$(aba).tabIndex=sim?0:-1;$(painel).hidden=!sim;if(sim&&foco)$(campo)?.focus();}};
+  const abrirPorta=(qual,foco)=>{for(const [nome,aba,painel,campo] of portas){const sim=nome===qual;$(aba).setAttribute('aria-selected',String(sim));$(aba).tabIndex=sim?0:-1;$(painel).hidden=!sim;if(sim&&foco){if(nome==='adm'&&$('#lg-senha-bloco')?.hidden)$('#lg-abrir-senha')?.focus();else $(campo)?.focus();}}};
   for(const [nome,aba] of portas){$(aba).onclick=()=>abrirPorta(nome,true);$(aba).onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const outra=nome==='aluno'?'adm':'aluno';abrirPorta(outra,false);$(portas.find(p=>p[0]===outra)[1]).focus();}};}
   const erroAluno=html=>{$('#lg-aluno-erro').innerHTML=html?'<div class="aviso vermelho">'+html+'</div>':'';};
   $('#lg-id').oninput=e=>{const so=e.target.value.replace(/\D/g,'').slice(0,6);if(so!==e.target.value)e.target.value=so;};
@@ -599,6 +690,9 @@ function renderLogin(app) {
     } catch(err){$('#lg-erro').innerHTML='<div class="aviso vermelho">'+esc(err.erro || err.message || 'Não foi possível entrar. Tente novamente.')+'</div>';}
     finally {if(bt.isConnected){bt.disabled=false;bt.textContent='Entrar';}}
   };
+  const abrirSenha=$('#lg-abrir-senha');
+  if(abrirSenha)abrirSenha.onclick=()=>{const aberta=!!$('#lg-senha-bloco')?.hidden;senhaEquipeAberta(aberta);if(aberta)$('#lg-u')?.focus();};
+  if(google)prepararGoogle().catch(()=>googleFalhou());
 }
 function renderInicio(app) { return window.EDUCACAO.render(app); }
 function renderInicioLegado(app) {
@@ -1411,6 +1505,7 @@ function renderTrocarSenha(app) {
   associarRotulos(app);
   const outro = $('#sn-outro');
   if (outro) outro.onclick = () => {
+    try { if (typeof window !== 'undefined' && window.EntradaGoogle) window.EntradaGoogle.aoSair(); } catch { /* segue a troca de conta */ }
     AUTH.esquecer(); STORE.setUser(null); SESSAO = null; location.hash = '#/'; renderApp();
   };
   const erro = html => { $('#sn-erro').innerHTML = '<div class="aviso vermelho">' + html + '</div>'; };
@@ -1505,7 +1600,7 @@ function renderMenu(app) {
     '<p class="bloco-par"><b>' + esc(SESSAO.nome) + '</b> · ' + esc(SESSAO.papel) + '</p>' +
     '<p class="dica">Última sincronização: ' + (STORE.lastSync() ? fmtDataHora(STORE.lastSync()) : 'ainda não sincronizou') + '</p>' +
     '<p class="dica">Versão da tela: ' + esc(window.ESCOLA_TELA_VERSAO || 'não informada') + '</p>' +
-    '<div class="acoes">'+(SESSAO.origemLogin==='rh'?'<a class="botao suave" href="https://leogpereira-afk.github.io/painel-impresilk/">Gerenciar minha conta na Entrada Única</a>':'<a class="botao suave" href="#/senha">Trocar a minha senha dos POPs</a>') +
+    '<div class="acoes">'+(SESSAO.origemLogin==='rh'||SESSAO.origemLogin==='google'?'<a class="botao suave" href="https://leogpereira-afk.github.io/painel-impresilk/">Gerenciar minha conta na Entrada Única</a>':'<a class="botao suave" href="#/senha">Trocar a minha senha dos POPs</a>') +
     '<button class="botao fantasma" id="bt-sair">Sair</button></div></div>' +
     '<div class="card"><h2>Sincronização e recuperação</h2><p class="dica">Revise envios pendentes e recupere rascunhos deste aparelho.</p><div class="acoes"><button class="botao suave" id="bt-pendencias">Ver pendências</button><button class="botao fantasma" id="bt-rascunhos">Baixar rascunhos</button>' + (souAdmin() ? '<button class="botao fantasma" id="bt-arquivados">Itens arquivados</button>' : '') + '</div></div>' +
     (souAdmin() ? '<div class="card"><div class="sub">Gestores por setor</div>' +
@@ -1602,6 +1697,8 @@ window.addEventListener('hashchange', renderApp);
   renderApp();
   // O Painel guarda o crachá, mas não cria pops_user neste aparelho.
   // Só o servidor pode transformar esse crachá em uma sessão dos POPs.
+  // O Google não entra sozinho aqui: aluno e equipe dividem o navegador na fábrica.
+  // A equipe usa o botão em Administração. Quem já tem crachá plantado segue como antes.
   if (SESSAO?.papel === 'aluno') {
     // Sessão de aluno só segue com o crachá DELE ('pops_cracha_aluno', com sis,
     // sub e ficha da sessão), nunca com o da Central que a Entrada Única do Painel

@@ -390,6 +390,11 @@ summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: 6px 0 12
 .login-portas button { min-height: 44px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--cinza); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .login-portas button[aria-selected="true"] { background: var(--branco); color: var(--azul-escuro); box-shadow: 0 1px 4px rgba(11,23,48,.14); }
 .login-portas button:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.login-google { display: grid; justify-items: center; gap: 8px; margin: 0 0 4px; }
+.login-google p { margin: 0; font-weight: 700; text-align: center; color: var(--azul-escuro); }
+.login-google-botao { min-height: 44px; max-width: 100%; }
+.login-senha-link { display: block; width: 100%; margin: 4px 0 16px; padding: 10px 8px; border: 0; background: transparent; color: var(--azul); font: inherit; font-size: 14.5px; font-weight: 700; line-height: 1.35; text-align: center; text-decoration: underline; cursor: pointer; min-height: 44px; }
+.login-senha-link:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
 .cartao-login [role="tabpanel"] h2 { margin: 0; text-align: center; }
 .cartao-login #lg-id { font-size: 20px; letter-spacing: .18em; font-variant-numeric: tabular-nums; }
 /* Cartão "Entrada do aluno" (Gestão de cursos, só administração). */

@@ -297,7 +297,15 @@ async function conferirIdentidadeRH() {
     // crachá trocado; a sessão termina em vez de mostrar (e gravar) a ficha alheia.
     if (souAluno() && r.vinculada && r.pessoa?.colaboradorId !== SESSAO.colaboradorId) { encerrarSessaoAluno(FIM_ALUNO); return; }
     const proxima = { ...SESSAO, pessoaRH:r.vinculada ? r.pessoa : null, vinculoRH:r.motivo || '', identidadeConferida:true };
-    if (JSON.stringify(proxima) !== JSON.stringify(SESSAO) && STORE.setUser(proxima)) SESSAO = STORE.getUser();
+    const mudouVinculo = proxima.pessoaRH?.colaboradorId !== SESSAO.pessoaRH?.colaboradorId;
+    if (JSON.stringify(proxima) !== JSON.stringify(SESSAO) && STORE.setUser(proxima)) {
+      SESSAO = STORE.getUser();
+      // A primeira consulta na Escola pode ter começado sem o vínculo do RH.
+      // A resposta antiga será descartada. Retome apenas a tela em espera.
+      // Um formulário já aberto ou uma leitura em andamento ficam intactos.
+      if (mudouVinculo && ['material','material-editor'].includes(ROTA.nome) &&
+          $('#academia-conteudo')?.dataset?.aberturaMaterial === location.hash) renderApp();
+    }
   } catch { /* Offline conserva o último vínculo validado, sem inventar uma pessoa. */ }
 }
 async function sincronizarAgora() {
@@ -771,7 +779,16 @@ function renderReferencias(app) {
 
 function renderPop(app) {
   const p = STORE.um('pops', ROTA.arg);
-  if (!p) { location.hash = '#/pops'; return; }
+  if (!p) {
+    // Na primeira abertura o aparelho ainda pode estar sem a lista. Mantenha
+    // o destino para o próximo pull, sem antecipar dados ou ações de leitura.
+    app.innerHTML = htmlTopo('pops') + '<div class="miolo"><div class="card" role="status">' +
+      '<h2>Procedimento indisponível neste aparelho</h2>' +
+      '<p>O documento abre aqui assim que a sincronização confirmar seu acesso. Confira a conexão ou consulte a lista.</p>' +
+      '<a class="botao suave" href="#/pops">Voltar aos procedimentos</a></div></div>';
+    ligarTopo();
+    return;
+  }
   const li = minhaLeitura(p.id);
   const desatualizada = li && li.versaoLida !== (p.versao || '1.0');
   const quemLeu = (souAdmin() || possoEditar(p))
@@ -1721,9 +1738,14 @@ window.addEventListener('hashchange', renderApp);
       if (r && r.usuario && r.papel) {
         const trocarSenha = r.trocarSenha === undefined
           ? (SESSAO?.usuario === r.usuario && !!SESSAO.trocarSenha) : !!r.trocarSenha;
-        if (!STORE.setUser({ ...SESSAO, usuario: r.usuario, nome: r.nome, papel: r.papel, trocarSenha })) return;
+        // Troca de conta ou de papel exige um novo vínculo. Enquanto o RH
+        // responde, a tela não pode assumir a ficha do acesso anterior.
+        const mesmoPerfil = SESSAO?.usuario === r.usuario && SESSAO?.papel === r.papel;
+        const mudouAcesso = !mesmoPerfil || !!SESSAO?.trocarSenha !== trocarSenha;
+        const base = mesmoPerfil ? SESSAO : {};
+        if (!STORE.setUser({ ...base, usuario: r.usuario, nome: r.nome, papel: r.papel, trocarSenha })) return;
         SESSAO = STORE.getUser();
-        if (!ROTAS_DE_EDICAO.includes(ROTA.nome)) renderApp();
+        if (mudouAcesso || !ROTAS_DE_EDICAO.includes(ROTA.nome)) renderApp();
       }
       if (!SESSAO) return;
       await atualizarIdentidadeRH();

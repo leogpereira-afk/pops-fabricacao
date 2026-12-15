@@ -1,5 +1,9 @@
 # Vez do Pops & Fabricação
 
+## Retomada de materiais e procedimentos · codex · 15/12/2026
+
+Publicação autorizada da tela 2026.12.15-retomada, cache v32. Retomar apenas a abertura pendente depois da confirmação do vínculo no RH. Preservar a edição iniciada e rejeitar respostas de outra conta. Oferecer retorno à lista quando o procedimento está indisponível. Abertura pela porta de aluno mantida nos aparelhos compartilhados. Sem alterações no servidor, em atribuições ou no histórico. Sem transferência da vez de oficina e manuais.
+
 ## Carregamento e acesso sem internet · codex · 15/12/2026
 
 Reduzir o tamanho dos arquivos e conferir o conteúdo da cópia local. Mantidas a entrada inicial do aluno e a entrada da equipe por clique. Sem transferir a vez da oficina e dos manuais.

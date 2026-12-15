@@ -47,6 +47,9 @@ jobs:
           mkdir -p dist/silk && cp silk/*.webp dist/silk/
           mkdir -p dist/areas && cp areas/*.webp dist/areas/
 
+      - name: Compactar a entrada e verificar os arquivos para uso sem internet
+        run: npm exec --yes --package=esbuild@0.28.2 -- node scripts/compactar.mjs
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

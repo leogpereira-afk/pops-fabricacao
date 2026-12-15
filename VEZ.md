@@ -1,5 +1,9 @@
 # Vez do Pops & Fabricação
 
+## Carregamento e acesso sem internet · codex · 15/12/2026
+
+Reduzir o tamanho dos arquivos e conferir o conteúdo da cópia local. Mantidas a entrada inicial do aluno e a entrada da equipe por clique. Sem transferir a vez da oficina e dos manuais.
+
 ## Entrada com Google da equipe · 14/12/2026
 
 Trabalho em paralelo, pedido pelo dono, sem tomar a vez da oficina nem dos manuais. A equipe entra com o Google da Entrada Única (sistema `pops`, crachá `pops_cracha`) só pelo botão em Administração. Em 14/12 o Léo desligou a entrada automática na abertura: o aparelho da fábrica é compartilhado e a tela continua abrindo em “Sou aluno”. A porta do aluno e `pops_cracha_aluno` não mudam. Sem merge e sem publicação.

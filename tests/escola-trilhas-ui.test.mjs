@@ -345,7 +345,7 @@ test('catálogo: arquivado tem estado próprio e trilha vazia fala com cada pape
  await a.route('inicio');assert.match(a.text(),/No catálogo você vê as trilhas e os cursos liberados para você/);assert.doesNotMatch(a.text(),/o que existe em cada trilha/);
 });
 
-test('matriz manda o catálogo que leu; se outra administração gravou depois, mostra o motivo e não apaga nada',async()=>{
+test('matriz manda o catálogo que leu; se outra administração gravou depois, mostra o motivo e não apaga nada',async ctx=>{
  const s=servidor();const t=tela(s,admin);await t.route('matriz');
  // Outra administração grava uma família nova enquanto esta Matriz está aberta.
  const lido=structuredClone(s.config.educacao.catalogo);
@@ -357,7 +357,9 @@ test('matriz manda o catálogo que leu; se outra administração gravou depois, 
  assert.match(t.node('#cat-erro').textContent,/O catálogo mudou desde que você abriu esta tela/);assert.ok(t.node('#cat-recarregar'));
  assert.ok(s.config.educacao.catalogo.familias['design-ficticio'],'A família da outra pessoa continua');assert.equal(s.config.educacao.catalogo.trilhas['trilha-nova-ficticia'],undefined);
  // Recarregar e refazer: grava as duas mudanças juntas.
- await t.click('#cat-recarregar');await esperar(80);
+ await t.click('#cat-recarregar');
+ // A consulta do painel termina de forma assíncrona. Aguarde o editor pronto.
+ await ctx.waitFor(()=>assert.equal(typeof t.node('#cat-add-trilha')?.onclick,'function'),{interval:10,timeout:3000});
  await novaTrilha();
  assert.ok(s.config.educacao.catalogo.familias['design-ficticio']);assert.equal(s.config.educacao.catalogo.trilhas['trilha-nova-ficticia'].nome,'Trilha nova fictícia');
 });

@@ -184,7 +184,12 @@ window.EDUCACAO = (() => {
   // A navegação (topo e subnavegação do grupo) vem do htmlTopo; a antiga fileira
   // de sete botões da academia repetia as abas e empurrava o título para baixo.
   function header(aba='inicio'){return htmlTopo(aba)+'<div class="miolo escola">';}
-  function intro(titulo,sub,acoes=''){return '<header class="edu-cab"><div><div class="eyebrow">ESCOLA IMPRESILK</div><h1>'+esc(titulo)+'</h1><p>'+esc(sub)+'</p></div><div class="acoes">'+acoes+'</div></header>';}
+  function intro(titulo,sub,acoes=''){
+    // Disponível antes de carregar os cursos, sem consultar a coleção até o toque.
+    const inicio=ROTA.nome==='inicio';
+    const fichas=inicio?'<a class="atalho-fichas" href="#/fichas"><span aria-hidden="true"></span>240 temas e vídeos</a>':'';
+    return '<header class="edu-cab"><div><div class="eyebrow">ESCOLA IMPRESILK</div><h1>'+esc(titulo)+'</h1><p>'+esc(sub)+'</p></div><div class="acoes'+(inicio?' acoes-inicio':'')+'">'+fichas+acoes+'</div></header>';
+  }
   function aviso(){return htmlAtualizacao(snapshotDoAparelho&&!!snapshot,snapshotEm)+(erro?'<div class="aviso amarelo" role="alert">'+esc(erro)+' <button class="botao mini suave" id="edu-recarregar">Tentar novamente</button></div>':'')+(mutacao?'<div class="aviso amarelo" role="alert">A confirmação ainda não chegou. Sua atividade continua nesta tela. <button class="botao mini suave" id="edu-reenviar">Conferir envio</button></div>':'');}
   function fim(app){app.insertAdjacentHTML('beforeend','');ligarTopo();$$('[data-scroll]').forEach(a=>a.onclick=ev=>{ev.preventDefault();const alvo=document.getElementById(a.dataset.scroll);if(alvo?.tagName==='DETAILS')alvo.open=true;alvo?.scrollIntoView({behavior:'smooth'});});const bt=$('#edu-recarregar');if(bt)bt.onclick=()=>{snapshot=null;render(app);};const re=$('#edu-reenviar');if(re)re.onclick=()=>executar(mutacao,()=>{snapshot=null;render(app);});}
   async function carregar(){

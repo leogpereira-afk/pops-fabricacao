@@ -110,3 +110,42 @@ test('crachá vencido no aparelho não repassa o endereço pessoal à próxima p
   await t.entrar('aluno');
   assert.equal(t.local.hash,'#/');
 });
+
+test('na entrada o atalho dos 240 temas preserva o formulário e aguarda o login pessoal',async()=>{
+  for (const perfil of ['aluno','admin']) {
+    const t=await tela('#/');
+    const atalho=t.app.querySelector('#lg-fichas');
+    assert.ok(atalho);
+    assert.match(atalho.textContent,/240 temas e vídeos/);
+    t.app.querySelector('#lg-id').value='123';
+    atalho.onclick();
+    assert.equal(t.app.querySelector('#lg-id').value,'123');
+    assert.equal(atalho.attributes['aria-pressed'],'true');
+    assert.deepEqual(t.acessos,[]);
+    assert.equal(t.automaticas(),0);
+    await t.entrar(perfil);
+    assert.deepEqual(t.acessos,[[perfil,'']]);
+    assert.equal(t.local.hash,'#/fichas');
+  }
+  const t=await tela('');
+  const atalho=t.app.querySelector('#lg-fichas');
+  atalho.onclick();
+  atalho.onclick();
+  await t.entrar('aluno');
+  assert.equal(t.local.hash,'#/');
+  assert.equal((await tela('#/fichas/240')).app.querySelector('#lg-fichas'),null);
+});
+
+test('o login seguido de hashchange faz uma só consulta do catálogo',async()=>{
+  const fonte=fs.readFileSync(new URL('../escola-fichas.js',import.meta.url),'utf8');
+  const app=new Element('main'), pedidos=[];
+  const ctx=vm.createContext({
+    window:{addEventListener(){}},document:{addEventListener(){}},location:{hash:'#/fichas'},
+    STORE:{getUser:()=>aluno,api:async(_,args)=>{pedidos.push(args.operacao);return {ok:false};}},
+    SESSAO:aluno,htmlTopo:()=>'',ligarTopo(){},AbortController
+  });
+  vm.runInContext(fonte,ctx);
+  await Promise.all([ctx.window.FICHAS.abrir(app),ctx.window.FICHAS.abrir(app)]);
+  assert.deepEqual(pedidos,['fichas.catalogo']);
+  assert.ok(app.querySelector('button'),'a falha ainda oferece nova tentativa');
+});

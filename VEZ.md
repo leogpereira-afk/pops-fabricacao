@@ -1,5 +1,9 @@
 # Vez do Pops & Fabricação
 
+## Acesso aos 240 temas no Início · Codex · 18/12/2026
+
+Atalho da apresentação no Início e na entrada da Escola, com destaque no celular. Mesma rota privada e mesmo login. Sem alterações no servidor, nas permissões, no conteúdo ou no histórico. A vez continua com Codex.
+
 ## Fichas visuais da Escola · Codex · 18/12/2026
 
 Publicação autorizada da apresentação interativa com 240 temas e vídeos na Escola. Abertura direta no celular com acesso pessoal, mantendo a oficina anterior, as atribuições e o histórico. Conteúdo em armazenamento privado. A vez dos manuais continua com Codex.

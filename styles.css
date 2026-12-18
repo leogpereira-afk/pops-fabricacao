@@ -1215,3 +1215,42 @@ summary { cursor: pointer; font-weight: 700; min-height: 44px; padding: 6px 0 12
   .fichas-area .fichas-bt { font-size:13px; padding:8px; }
   .fichas-quadro .fichas-legenda { padding:7px; }
 }
+
+/* Acesso à coleção na entrada e no Início */
+.edu-cab .acoes-inicio { margin:0; align-items:center; justify-content:flex-end; }
+.atalho-fichas {
+  display:flex; align-items:center; justify-content:center; gap:12px; min-height:54px;
+  padding:10px 18px; background:#ffdf38; color:#002561; border:1px solid #e6bc14;
+  border-radius:14px; box-shadow:0 3px 0 #d4a916; font-weight:800; font-size:17px;
+  text-decoration:none; line-height:1.22; cursor:pointer; text-align:left;
+}
+.atalho-fichas > span {
+  display:grid; place-items:center; flex:0 0 30px; height:30px; border-radius:50%;
+  background:#002561; color:#ffdf38;
+}
+.atalho-fichas > span::before {
+  content:""; border-left:10px solid; border-top:6px solid transparent;
+  border-bottom:6px solid transparent; margin-left:3px;
+}
+.atalho-fichas::after {
+  content:""; width:8px; height:8px; border:solid currentColor;
+  border-width:2px 2px 0 0; transform:rotate(45deg); margin:0 3px 0 6px;
+}
+.atalho-fichas:hover { background:#ffe967; text-decoration:none; }
+.atalho-fichas:focus-visible { outline:3px solid #006b89; outline-offset:4px; }
+.atalho-fichas:active { transform:translateY(2px); box-shadow:none; }
+.atalho-fichas[aria-pressed="true"] { background:#002561; border-color:#002561; color:white; box-shadow:none; }
+.atalho-fichas[aria-pressed="true"]::after { width:7px; height:13px; border-width:0 3px 3px 0; }
+.cartao-login .atalho-fichas { width:100%; margin:0 0 18px; }
+#lg-destino:empty { display:none; }
+#lg-destino { text-align:center; margin:-8px 0 14px; color:var(--azul); }
+@media(max-width:620px) {
+  .edu-cab .acoes-inicio { justify-content:flex-start; gap:12px; }
+  .acoes-inicio .atalho-fichas { width:100%; min-height:58px; }
+  .atalho-fichas { gap:10px; padding:10px 14px; }
+  .atalho-fichas::after { margin-left:auto; }
+}
+@media(max-width:360px) {
+  .atalho-fichas { font-size:15px; padding-inline:10px; gap:8px; }
+}
+@media print { .atalho-fichas { display:none; } }

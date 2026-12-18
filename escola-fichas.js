@@ -303,6 +303,8 @@ window.FICHAS = (() => {
   }
 
   async function abrir(app, id = '') {
+    // A entrada pode renderizar a mesma rota antes de o navegador avisar da troca de hash.
+    if (pagina && pagina.id === id && atual(pagina)) return;
     const chave = conta(SESSAO);
     if (indice?.conta !== chave) fechar();
     else sairDaPagina();

@@ -498,3 +498,23 @@ test('guia Silk aparece no seletor geral mesmo com montagem externa no catálogo
  assert.equal(t.node('.cat-silk-guia').hidden,false);
  assert.equal(t.node('.silk-faixa').hidden,true);
 });
+
+test('Início mantém atalho direto às fichas antes das métricas, inclusive ao carregar e sem cursos',async()=>{
+ for(const papel of ['aluno','equipe','admin']){
+  const resposta=adiado();
+  const t=telaEscola({sessao:{papel},api:()=>resposta.p});
+  const entrando=t.route('inicio');
+  await esperar();
+  const link=()=>t.app.querySelectorAll('a[href="#/fichas"]');
+  assert.equal(link().length,1);
+  resposta.resolver(painel('Curso de exemplo',{formacoes:[],pessoa:null,gestao:{podeGerir:papel==='admin'}}));
+  await entrando;
+  assert.equal(link().length,1);
+  assert.match(link()[0].textContent,/240 temas e vídeos/);
+  assert.ok(t.node('.edu-cab').querySelector('a[href="#/fichas"]'));
+  assert.ok(t.node('.edu-resumo-topo'));
+  assert.equal(!!t.node('a[href="#/escola"]'),papel==='admin');
+  await t.route('conquistas');
+  assert.equal(link().length,0);
+ }
+});

@@ -1,5 +1,9 @@
 # Vez do Pops & Fabricação
 
+## Fichas visuais da Escola · Codex · 18/12/2026
+
+Publicação autorizada da apresentação interativa com 240 temas e vídeos na Escola. Abertura direta no celular com acesso pessoal, mantendo a oficina anterior, as atribuições e o histórico. Conteúdo em armazenamento privado. A vez dos manuais continua com Codex.
+
 ## Retomada de materiais e procedimentos · codex · 15/12/2026
 
 Publicação autorizada da tela 2026.12.15-retomada, cache v32. Retomar apenas a abertura pendente depois da confirmação do vínculo no RH. Preservar a edição iniciada e rejeitar respostas de outra conta. Oferecer retorno à lista quando o procedimento está indisponível. Abertura pela porta de aluno mantida nos aparelhos compartilhados. Sem alterações no servidor, em atribuições ou no histórico. Sem transferência da vez de oficina e manuais.

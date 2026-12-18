@@ -71,7 +71,7 @@ const lerRH = (sb: any, conferir: any, colecao: string): Promise<any[]> => {
 // o registro do próprio aprendizado, a biblioteca liberada para ele e as NRs e o
 // perfil dele. Qualquer outra (salvar, aprovar, validar, reciclar, configurar,
 // cadastrar material, instrumento ou capacitação, anexar PDF) é recusada.
-const OPS_ALUNO = new Set(['painel', 'registrar', 'academia.biblioteca', 'academia.abrirMaterial', 'letras.catalogo', 'letras.midias', 'academia.registrarMaterial', 'academia.arquivoPDF', 'academia.capacitacoes', 'academia.perfis', 'academia.responderPerfil']);
+const OPS_ALUNO = new Set(['painel', 'registrar', 'academia.biblioteca', 'academia.abrirMaterial', 'letras.catalogo', 'letras.midias', 'fichas.catalogo', 'fichas.abrir', 'academia.registrarMaterial', 'academia.arquivoPDF', 'academia.capacitacoes', 'academia.perfis', 'academia.responderPerfil']);
 // Entrada do aluno na configuração: ausente vale como LIGADA ("já faz
 // automático"), validade de 1 a 30 dias, 7 por padrão. Uma regra só: o pops-sync
 // usa esta mesma função para conferir o crachá do aluno a cada chamada.
@@ -98,6 +98,29 @@ export async function escola(body: any, ctx: any) {
   // de qualquer leitura. Nunca gestão, configuração, validação ou cadastro.
   const aluno = cracha.papel === 'aluno';
   if (aluno && !OPS_ALUNO.has(String(body.operacao || 'painel'))) fail('A entrada de aluno não permite esta operação.', 403);
+  // Coleção independente da edição da oficina. O cliente só indica um número.
+  // Nenhum caminho, bucket, usuário ou módulo é aceito do navegador.
+  if (body.operacao === 'fichas.catalogo' || body.operacao === 'fichas.abrir') {
+    const bucket = sb.storage.from('pops-escola-letras');
+    const assinar = async (caminho: string) => {
+      const { data, error } = await bucket.createSignedUrl('fichas/20261218-v1/' + caminho, 3600);
+      if (error || !data?.signedUrl) fail('Material indisponível. Tente abrir novamente.', 503);
+      return data.signedUrl;
+    };
+    if (body.operacao === 'fichas.catalogo') {
+      const [catalogo, manual] = await Promise.all(['catalogo.json', 'manual.pdf'].map(assinar));
+      return { ok: true, catalogo, manual };
+    }
+    const id = body.id;
+    if (typeof id !== 'string' || !/^[0-9]{3}$/.test(id) || Number(id) < 1 || Number(id) > 240)
+      fail('Selecione uma ficha de 001 a 240.');
+    const finais = [20,40,60,80,100,120,140,160,176,188,200,216,228,240];
+    const numero = String(finais.findIndex(fim => Number(id) <= fim) + 1).padStart(2, '0');
+    const aula = 'aulas/' + id;
+    const [ficha, video, pdf, modulo] = await Promise.all(
+      [aula + '.json', aula + '.mp4', aula + '.pdf', 'modulos/' + numero + '.pdf'].map(assinar));
+    return { ok: true, ficha, video, pdf, modulo };
+  }
   // A oficina compartilha o acesso de leitura de POPs. O crachá pessoal já
   // passou pela conferência da Escola (ou do vínculo ativo do aluno).
   if (body.operacao === 'letras.catalogo' || body.operacao === 'letras.midias') {

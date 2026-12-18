@@ -413,7 +413,7 @@ STORE.on('sync', st => {
 // fora não redesenha por cima. O catálogo entra aqui: ele não usa nada do pull
 // (vem do painel da escola, que se confere sozinho), e redesenhar a cada 90 s
 // apagava a busca e o filtro e voltava a página para o topo.
-const ROTAS_DE_EDICAO = ['editor','formacao-editor','jornada-editor','formacao','material-editor','material','perfil-editor','perfil-teste','importar','matriz','catalogo','maquinas-escola','letras-caixa'];
+const ROTAS_DE_EDICAO = ['editor','formacao-editor','jornada-editor','formacao','material-editor','material','perfil-editor','perfil-teste','importar','matriz','catalogo','maquinas-escola','letras-caixa','fichas'];
 STORE.on('pull', () => { if(STORE.getConhecimento().versao===window.CONHECIMENTO_VERSAO) _avisoConhecimento=''; if (!document.querySelector('dialog[open], .nav-escola[open], textarea:focus, input:focus, select:focus') && !ROTAS_DE_EDICAO.includes(ROTA.nome)) renderApp(); });
 STORE.on('escopoGestor', () => {if(SESSAO?.papel==='gestor' && ['pessoas','mapa','meus'].includes(ROTA.nome))renderApp();});
 STORE.on('pullErro', msg => { _ultimoSync = { status: 'erro' }; const chip = $('#chip-sync'); if (chip) { chip.textContent = 'Atualização pendente'; chip.title = msg; } });
@@ -467,7 +467,7 @@ STORE.on('quota', () => { _ultimoSync=STORE.resumoSync(); const chip=$('#chip-sy
 // parâmetro de quem desenha a tela: antes Alunos, NRs e Vídeos acendiam
 // "Biblioteca e vídeos", porque a academia passava sempre 'conhecimento'.
 const GRUPO_DA_ROTA = { inicio:'inicio', '':'inicio', formacao:'inicio', conquistas:'inicio', avaliacoes:'inicio', perfil:'inicio', 'perfil-teste':'inicio', meus:'inicio',
-  catalogo:'catalogo', pops:'pops', pop:'pops', 'letras-caixa':'pops', fab:'pops', jornada:'pops', etapa:'pops',
+  catalogo:'catalogo', pops:'pops', pop:'pops', 'letras-caixa':'pops', fichas:'pops', fab:'pops', jornada:'pops', etapa:'pops',
   conhecimento:'conhecimento', treinamento:'conhecimento', biblioteca:'conhecimento', videos:'conhecimento', material:'conhecimento', nrs:'conhecimento',
   escola:'escola', 'formacao-editor':'escola', alunos:'escola', aluno:'escola', 'jornada-editor':'escola', 'maquinas-escola':'escola', matriz:'escola', importar:'escola', 'material-editor':'escola', 'perfil-editor':'escola', pessoas:'escola', mapa:'escola',
   menu:'conta', senha:'conta' };
@@ -506,7 +506,7 @@ function itemEscolaAtual(id, r) {
 // Subnavegação do grupo: os destinos que dividem uma aba do topo. Fica numa linha
 // curta logo abaixo do topo e quebra em vez de rolar para o lado.
 const SUBNAV = {
-  pops: [['pops','POPs','#/pops',['pops','pop','letras-caixa']],['fab','Jornadas de fabricação','#/fab',['fab','jornada','etapa']]],
+  pops: [['pops','POPs','#/pops',['pops','pop','letras-caixa','fichas']],['fab','Jornadas de fabricação','#/fab',['fab','jornada','etapa']]],
   conhecimento: [['biblioteca','Biblioteca','#/biblioteca',['biblioteca','material']],['videos','Vídeos','#/videos',['videos']],['nrs','NRs','#/nrs',['nrs']],['conhecimento','Treinamentos','#/conhecimento',['conhecimento','treinamento']],['referencias','Referências','#/conhecimento/referencias',[]]],
   inicio: [['inicio','Meus cursos','#/',['inicio','','formacao']],['avaliacoes','Avaliações','#/avaliacoes',['avaliacoes']],['conquistas','Histórico','#/conquistas',['conquistas']],['perfil','Perfil','#/perfil',['perfil','perfil-teste']],['meus','Atribuições anteriores','#/meus',['meus']]],
 };
@@ -647,15 +647,27 @@ async function abrirSessaoGoogle(){
   if(!STORE.setUser({usuario:r.usuario,nome:r.nome,papel:r.papel,trocarSenha:!!r.trocarSenha,origemLogin:'google'}))throw new Error('Não consegui guardar a sessão neste aparelho.');
   SESSAO=STORE.getUser();_ultimoSync=null;await atualizarIdentidadeRH();STORE.trySync();STORE.pull();location.hash=r.trocarSenha?'#/senha':rotaDepoisDeEntrar();renderApp();
 }
+const haviaContaAoAbrir = !!SESSAO;
+const LINK_FICHAS = /^#\/fichas(?:\/(\d{3}))?$/;
+const numeroDeFicha = id => /^\d{3}$/.test(id) && Number(id) >= 1 && Number(id) <= 240;
+function avisoDeFicha(hash) {
+  const rota = LINK_FICHAS.exec(hash);
+  if (!rota) return '';
+  const destino = numeroDeFicha(rota[1]) ? 'a ficha ' + rota[1] : 'as fichas e os vídeos';
+  return '<p class="dica">Entre para abrir ' + destino + '.</p>';
+}
 function renderLogin(app) {
   // Só o link aberto antes de qualquer sessão nesta aba: o da pessoa que saiu (ou
   // cuja sessão venceu) não passa para a próxima pessoa do aparelho.
-  _rotaPedida=!_houveSessao&&location.hash&&location.hash!=='#/'&&location.hash!=='#'?location.hash:'';
+  // Se havia um crachá vencido ao abrir, só uma ficha compartilhável pode ser retomada.
+  const aceitarLink = !_houveSessao && (!haviaContaAoAbrir || LINK_FICHAS.test(location.hash));
+  _rotaPedida = aceitarLink && location.hash && location.hash !== '#/' && location.hash !== '#' ? location.hash : '';
   document.title="Escola Impresilk · Entrada";
   const google=temEntradaGoogle();
   const googleHtml=google?'<div class="login-google" id="lg-google"><p id="lg-google-rotulo">Entrar com Google</p><div id="lg-google-botao"></div></div><div id="lg-google-aviso" role="status"></div><button type="button" class="login-senha-link" id="lg-abrir-senha" aria-expanded="false" aria-controls="lg-senha-bloco">Não tem Google? Entrar com usuário e senha</button>':'';
   const subAdm=google?'Administração, gestão e instrutores: a conta Google vinculada na Entrada Única.':'Administração, gestão e instrutores: o mesmo usuário e senha da Entrada Única.';
   app.innerHTML='<div class="tela-login"><div class="login-layout"><section class="login-apresentacao"><img class="silk silk-entrada" src="./silk/silk-boas-vindas-g.webp" width="208" height="334" alt="" aria-hidden="true" decoding="async"><div class="login-texto"><div class="eyebrow">ESCOLA IMPRESILK</div><h1>O jeito certo de fazer.<br>Ao alcance da equipe.</h1><p>Cursos da sua área, prova e prática no posto, com os procedimentos da casa sempre à mão.</p><div class="login-beneficios"><p><b>01</b> Comece pelo curso que a escola indica.</p><p><b>02</b> Pratique no posto com quem valida.</p><p><b>03</b> Consulte os POPs da sua tarefa.</p></div></div></section><div class="cartao-login"><img src="./logo-impresilk.png" alt="Impresilk">'+
+    avisoDeFicha(_rotaPedida)+
     '<div class="login-portas" role="tablist" aria-label="Como você entra"><button type="button" role="tab" id="lg-porta-aluno" aria-controls="lg-painel-aluno" aria-selected="true">Sou aluno</button><button type="button" role="tab" id="lg-porta-adm" aria-controls="lg-painel-adm" aria-selected="false" tabindex="-1">Administração</button></div>'+
     '<section id="lg-painel-aluno" role="tabpanel" aria-labelledby="lg-porta-aluno"><h2>Entre com seu ID do RH</h2><p class="sub2">Seu ID do RH e seu primeiro nome. Não precisa de senha.</p><form id="lg-aluno" novalidate><div class="campo"><label for="lg-id">ID do RH (6 números)</label><input id="lg-id" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required aria-describedby="lg-id-ajuda"><p class="dica" id="lg-id-ajuda">O ID está no seu cadastro do RH. Não sabe o seu? Peça ao seu líder ou ao RH.</p></div><div class="campo"><label for="lg-nome">Primeiro nome</label><input id="lg-nome" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" required></div><div id="lg-aluno-erro" role="alert"></div><button class="botao largo" id="lg-aluno-entrar" type="submit">Entrar</button></form></section>'+
     '<section id="lg-painel-adm" role="tabpanel" aria-labelledby="lg-porta-adm" hidden><h2>Administração</h2><p class="sub2">'+subAdm+'</p>'+googleHtml+'<div id="lg-senha-bloco"'+(google?' hidden':'')+'><form id="lg-form"><div class="campo"><label for="lg-u">Usuário</label><input id="lg-u" type="text" autocomplete="username" autocapitalize="none" required></div><div class="campo"><label for="lg-s">Senha</label><input id="lg-s" type="password" autocomplete="current-password" required></div><div id="lg-erro" role="alert"></div><button class="botao largo" id="lg-entrar" type="submit">Entrar</button><details class="login-alternativo"><summary>Outras formas de acesso</summary><div class="campo"><label for="lg-tipo">Tipo de conta</label><select id="lg-tipo"><option value="rh">Conta da equipe / RH</option><option value="legado">Senha própria antiga dos POPs</option></select></div><a href="https://leogpereira-afk.github.io/painel-impresilk/">Abrir a Entrada Única</a></details></form></div></section>'+
@@ -720,7 +732,12 @@ function renderPops(app) {
   const areaSel=asAreas.find(a=>norm(a.nome)===norm(alvo)), setorSel=!areaSel && alvo?alvo:'';
   const areaAberta=areaSel || (setorSel?areaDoSetor(setorSel):null);
   const daTela=todos.filter(p=>setorSel?norm(p.setor)===norm(setorSel):areaAberta?(areaAberta.setores || []).some(x=>norm(x)===norm(p.setor)):true).sort((a,b)=>String(a.codigo || '').localeCompare(String(b.codigo || '')));
-  app.innerHTML=htmlTopo('pops')+'<div class="miolo">'+(!alvo?'<section class="lc-destaque"><div><div class="eyebrow">OFICINA DE PRODUÇÃO</div><h1>Fabricação de letras-caixa</h1><p>Escolha uma aula, acompanhe a fabricação e pratique com os moldes de bancada.</p><div class="lc-acoes"><a class="botao" href="#/letras-caixa">Abrir oficina <span aria-hidden="true">→</span></a><span class="lc-download"></span></div></div></section>':'')+'<section class="lc-procedimentos"><h2>Biblioteca de procedimentos</h2><p>Busque pela tarefa ou navegue pelas áreas.</p></section><div class="chips"><a class="chip '+(!alvo?'marcado':'')+'" href="#/pops">Todos · '+todos.length+'</a>'+asAreas.map(a=>'<a class="chip '+(areaAberta===a?'marcado':'')+'" href="#/pops/'+encodeURIComponent(a.nome)+'">'+esc(a.nome)+'</a>').join('')+'</div>'+(areaAberta?'<div class="chips">'+(areaAberta.setores || []).map(st=>'<a class="chip '+(st===setorSel?'marcado':'')+'" href="#/pops/'+encodeURIComponent(st)+'">'+esc(st)+' · '+todos.filter(p=>p.setor===st).length+'</a>').join('')+'</div>':'')+'<section class="card"><div class="painel-grid"><div class="campo busca-global"><label for="pop-busca">Buscar neste grupo</label><input id="pop-busca" type="search" placeholder="Código, material ou instrução"></div><div class="campo"><label for="pop-filtro">Mostrar</label><select id="pop-filtro"><option value="todos">Todos os procedimentos</option><option value="pendentes">Minha leitura pendente</option><option value="lidos">Minha leitura em dia</option><option value="revisar">Precisam de revisão</option></select></div></div><p id="pop-contagem" class="dica" aria-live="polite"></p></section><div id="pop-resultados" class="conteudo-grid"></div>'+(souAdmin() || meusSetores().length?'<div class="acoes"><a class="botao" href="#/editor/pop/novo">Criar procedimento</a></div>':'')+'</div>';
+  const destaques = alvo ? '' : '<div class="lc-destaques">' +
+    '<section class="lc-destaque destaque-fichas"><div><div class="eyebrow">ESCOLA IMPRESILK</div><h1>Fichas visuais</h1>' +
+    '<p>Escolha entre 240 temas e veja cada sequência em quatro quadrinhos ou em vídeo.</p>' +
+    '<div class="lc-acoes"><a class="botao" href="#/fichas">Abrir fichas e vídeos <span aria-hidden="true">→</span></a></div></div></section>' +
+    '<section class="lc-destaque"><div><div class="eyebrow">OFICINA DE PRODUÇÃO</div><h1>Fabricação de letras-caixa</h1><p>Escolha uma aula, acompanhe a fabricação e pratique com os moldes de bancada.</p><div class="lc-acoes"><a class="botao" href="#/letras-caixa">Abrir oficina <span aria-hidden="true">→</span></a><span class="lc-download"></span></div></div></section></div>';
+  app.innerHTML=htmlTopo('pops')+'<div class="miolo">'+destaques+'<section class="lc-procedimentos"><h2>Biblioteca de procedimentos</h2><p>Busque pela tarefa ou navegue pelas áreas.</p></section><div class="chips"><a class="chip '+(!alvo?'marcado':'')+'" href="#/pops">Todos · '+todos.length+'</a>'+asAreas.map(a=>'<a class="chip '+(areaAberta===a?'marcado':'')+'" href="#/pops/'+encodeURIComponent(a.nome)+'">'+esc(a.nome)+'</a>').join('')+'</div>'+(areaAberta?'<div class="chips">'+(areaAberta.setores || []).map(st=>'<a class="chip '+(st===setorSel?'marcado':'')+'" href="#/pops/'+encodeURIComponent(st)+'">'+esc(st)+' · '+todos.filter(p=>p.setor===st).length+'</a>').join('')+'</div>':'')+'<section class="card"><div class="painel-grid"><div class="campo busca-global"><label for="pop-busca">Buscar neste grupo</label><input id="pop-busca" type="search" placeholder="Código, material ou instrução"></div><div class="campo"><label for="pop-filtro">Mostrar</label><select id="pop-filtro"><option value="todos">Todos os procedimentos</option><option value="pendentes">Minha leitura pendente</option><option value="lidos">Minha leitura em dia</option><option value="revisar">Precisam de revisão</option></select></div></div><p id="pop-contagem" class="dica" aria-live="polite"></p></section><div id="pop-resultados" class="conteudo-grid"></div>'+(souAdmin() || meusSetores().length?'<div class="acoes"><a class="botao" href="#/editor/pop/novo">Criar procedimento</a></div>':'')+'</div>';
   if (!alvo) window.ESCOLA_LETRAS?.ligarDownload?.(app.querySelector('.lc-download'));
   const pintar=()=>{
     const busca=$('#pop-busca').value, filtro=$('#pop-filtro').value;
@@ -1651,7 +1668,7 @@ function renderMenu(app) {
 
 /* ══════════ rotas ══════════ */
 let ROTA = { nome: 'inicio', arg: '' };
-const ROTAS_ALUNO = ['inicio','','formacao','conquistas','avaliacoes','perfil','perfil-teste','meus','catalogo','pops','pop','letras-caixa','fab','jornada','etapa','conhecimento','treinamento','biblioteca','videos','material','nrs','menu'];
+const ROTAS_ALUNO = ['inicio','','formacao','conquistas','avaliacoes','perfil','perfil-teste','meus','catalogo','pops','pop','letras-caixa','fichas','fab','jornada','etapa','conhecimento','treinamento','biblioteca','videos','material','nrs','menu'];
 function lerRota() {
   const h = location.hash.replace(/^#\/?/, '');
   const [nome, ...resto] = h.split('/');
@@ -1660,10 +1677,19 @@ function lerRota() {
 }
 function renderApp() {
   const app = $('#app');
-  if (!SESSAO) { renderLogin(app); return; }
+  const estavaNasFichas = ROTA.nome === 'fichas';
+  if (!SESSAO) {
+    if (estavaNasFichas) {
+      window.FICHAS?.fechar();
+      ROTA = { nome:'inicio', arg:'' };
+    }
+    renderLogin(app);
+    return;
+  }
   _houveSessao = true;
   lerRota();
-  document.title = 'Escola Impresilk · ' + (({'letras-caixa':'Fabricação de letras-caixa',biblioteca:'Biblioteca',videos:'Vídeos',material:'Material de estudo','material-editor':'Preparar material',nrs:'Normas Regulamentadoras',perfil:'Perfil e Desenvolvimento','perfil-editor':'Preparar instrumento','perfil-teste':'Autoconhecimento',alunos:'Acompanhamento',aluno:'Cursos do aluno','jornada-editor':'Jornada pessoal','maquinas-escola':'Treinamentos por máquina',avaliacoes:'Avaliações',escola:'Gestão de cursos',formacao:'Curso','formacao-editor':'Preparar curso',conquistas:'Meu histórico',conhecimento:'Conhecimento',catalogo:'Catálogo',matriz:'Matriz de cargos',importar:'Importar pacote',inicio:'Início',pops:'POPs',pop:'POP',fab:'Fabricação',jornada:'Jornada de fabricação',etapa:'Etapa de fabricação',treinamento:'Treinamento',editor:'Editor',senha:'Trocar senha',pessoas:'Equipe',mapa:'Histórico anterior',meus:'Atribuições anteriores',menu:'Minha conta'})[ROTA.nome] || 'Início');
+  if (estavaNasFichas && ROTA.nome !== 'fichas') window.FICHAS?.fechar();
+  document.title = 'Escola Impresilk · ' + (({fichas:'Fichas visuais','letras-caixa':'Fabricação de letras-caixa',biblioteca:'Biblioteca',videos:'Vídeos',material:'Material de estudo','material-editor':'Preparar material',nrs:'Normas Regulamentadoras',perfil:'Perfil e Desenvolvimento','perfil-editor':'Preparar instrumento','perfil-teste':'Autoconhecimento',alunos:'Acompanhamento',aluno:'Cursos do aluno','jornada-editor':'Jornada pessoal','maquinas-escola':'Treinamentos por máquina',avaliacoes:'Avaliações',escola:'Gestão de cursos',formacao:'Curso','formacao-editor':'Preparar curso',conquistas:'Meu histórico',conhecimento:'Conhecimento',catalogo:'Catálogo',matriz:'Matriz de cargos',importar:'Importar pacote',inicio:'Início',pops:'POPs',pop:'POP',fab:'Fabricação',jornada:'Jornada de fabricação',etapa:'Etapa de fabricação',treinamento:'Treinamento',editor:'Editor',senha:'Trocar senha',pessoas:'Equipe',mapa:'Histórico anterior',meus:'Atribuições anteriores',menu:'Minha conta'})[ROTA.nome] || 'Início');
   // Enquanto a senha for a temporária, o app inteiro fica atrás desta tela.
   if (SESSAO.trocarSenha && ROTA.nome !== 'senha') { location.hash = '#/senha'; return; }
   // Aluno: Início, Catálogo, POPs e Fabricação e Conhecimento (e o que mora neles).
@@ -1686,6 +1712,10 @@ function renderApp() {
     'maquinas-escola': a => ESCOLA_MAQUINAS.render(a),
     'pops': (a) => renderPops(a),
     'letras-caixa': a => window.ESCOLA_LETRAS.render(a),
+    fichas: a => {
+      if (ROTA.arg && !numeroDeFicha(ROTA.arg)) { location.hash = '#/fichas'; return; }
+      window.FICHAS.abrir(a, ROTA.arg);
+    },
     'pop': renderPop,
     'fab': renderFab,
     'jornada': renderJornada,
@@ -1711,17 +1741,22 @@ window.addEventListener('hashchange', renderApp);
 
 (function boot() {
   if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('./sw.js'); } catch {} }
-  renderApp();
+  // Confira a sessão antiga antes de iniciar qualquer consulta privada.
+  // Se o crachá venceu no aparelho, o login conserva o link recém-aberto.
+  const alunoInicial = SESSAO?.papel === 'aluno';
+  const alunoVencido = alunoInicial && (!AUTH.crachaDe(SESSAO) ||
+    (SESSAO.validoAte && Date.parse(SESSAO.validoAte) <= Date.now()));
+  if (!alunoVencido) renderApp();
   // O Painel guarda o crachá, mas não cria pops_user neste aparelho.
   // Só o servidor pode transformar esse crachá em uma sessão dos POPs.
   // O Google não entra sozinho aqui: aluno e equipe dividem o navegador na fábrica.
   // A equipe usa o botão em Administração. Quem já tem crachá plantado segue como antes.
-  if (SESSAO?.papel === 'aluno') {
+  if (alunoInicial) {
     // Sessão de aluno só segue com o crachá DELE ('pops_cracha_aluno', com sis,
     // sub e ficha da sessão), nunca com o da Central que a Entrada Única do Painel
     // guarda em 'pops_cracha'. Sem o dele, ou vencida no relógio deste aparelho:
     // termina sem abrir dados, levando o cache do aluno.
-    if (!AUTH.crachaDe(SESSAO) || (SESSAO.validoAte && Date.parse(SESSAO.validoAte) <= Date.now())) {
+    if (alunoVencido) {
       encerrarSessaoAluno(FIM_ALUNO);
     } else {
       // identidadeRH com o crachá do aluno: 401 encerra a sessão pelo aviso do STORE.
